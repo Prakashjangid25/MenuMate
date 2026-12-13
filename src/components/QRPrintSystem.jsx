@@ -15,8 +15,8 @@ export default function QRPrintSystem({ isOpen, onClose, table, restaurant, isDa
   const tableName = table?.tableName || 'Table';
   const restaurantName = restaurant?.name || 'Our Restaurant';
   
-  // Scannable link for the table
-  const scanLink = `${window.location.origin}/customer?r=${restaurant?.id}&t=${table.id}`;
+  // Scannable link for the table (table may be null when modal closed)
+  const scanLink = `${window.location.origin}/customer?r=${restaurant?.id}&t=${table?.id ?? ''}`;
   // QR image from reliable public API
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(scanLink)}`;
 
