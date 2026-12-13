@@ -60,9 +60,10 @@ export default function CustomerMenu() {
   const youpiPublicKey = import.meta.env.VITE_YOUPI_PUBLIC_KEY;
   const youpiEnabled = !!(youpiGatewayUrl && youpiPublicKey);
 
-  // PayU UPI gateway (UPI-only flow)
+  // PayU UPI gateway (UPI-only flow) — feature flag disabled by default (manual UPI active)
+  const payuEnabled = import.meta.env.VITE_PAYU_ENABLED === 'true';
   const [restPayu, setRestPayu] = useState(null); // per-restaurant PayU creds {key,salt,env}
-  const payuConfigured = isPayuConfigured(restPayu || {});
+  const payuConfigured = payuEnabled && isPayuConfigured(restPayu || {});
   const [payuState, setPayuState] = useState(null); // 'processing' | 'failed' | null
 
   // Payment method selection (Cash / UPI)
@@ -205,8 +206,10 @@ export default function CustomerMenu() {
           setCoupons(cpns);
           setTableData(tbls.find(t => t.id === tableId) || null);
           try {
-            const cfg = await getRestaurantPaymentConfig(restId);
-            if (cfg && cfg.merchantKey && cfg.salt) setRestPayu({ key: cfg.merchantKey, salt: cfg.salt, env: cfg.env || 'test' });
+            if (payuEnabled) {
+              const cfg = await getRestaurantPaymentConfig(restId);
+              if (cfg && cfg.merchantKey && cfg.salt) setRestPayu({ key: cfg.merchantKey, salt: cfg.salt, env: cfg.env || 'test' });
+            }
           } catch (e) { /* optional config, ignore */ }
           try {
             sessionStorage.setItem(cacheKey, JSON.stringify({

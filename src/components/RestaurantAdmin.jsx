@@ -1285,6 +1285,7 @@ export default function RestaurantAdmin() {
 
   // Load restaurant-level PayU credentials when settings open
   useEffect(() => {
+    if (import.meta.env.VITE_PAYU_ENABLED !== 'true') return;
     if (!currentRest?.id) return;
     let cancelled = false;
     (async () => {
@@ -2600,7 +2601,8 @@ export default function RestaurantAdmin() {
                   </p>
                 </div>
 
-                {/* PayU (Online Payment Gateway) Subsection */}
+                {/* PayU (Online Payment Gateway) Subsection — hidden unless enabled */}
+                {import.meta.env.VITE_PAYU_ENABLED === 'true' && (
                 <div className={`p-4 rounded-xl border mb-4 ${isDark ? 'bg-slate-950/50 border-slate-800' : 'bg-slate-50 border-slate-150'}`}>
                   <h4 className={`text-xs font-bold tracking-wider uppercase mb-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>PayU — Online Payments (Auto-Confirm)</h4>
                   <p className={`text-xs mb-3 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
@@ -2628,6 +2630,7 @@ export default function RestaurantAdmin() {
                     {payuStatus && <span className="text-xs font-semibold text-emerald-600">{payuStatus}</span>}
                   </div>
                 </div>
+                )}
 
                 {/* Receipt Branding Subsection */}
                 <div className={`p-4 rounded-xl border ${isDark ? 'bg-slate-950/50 border-slate-800' : 'bg-slate-50 border-slate-150'}`}>
