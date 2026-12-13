@@ -58,7 +58,8 @@ import {
   updateOrderStatus,
   updateRestaurant,
   getRestaurantPaymentConfig,
-  updateRestaurantPaymentConfig
+  updateRestaurantPaymentConfig,
+  mergeOrdersWithLocal
 } from '../dbService.js';
 import { useAuth } from './AuthProvider.jsx';
 import { useTheme } from '../contexts/ThemeContext.jsx';
@@ -679,7 +680,7 @@ export default function RestaurantAdmin() {
     const q = query(ordersColRef, orderBy("createdAt", "desc"));
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      const list = snapshot.docs.map(doc => doc.data());
+      const list = mergeOrdersWithLocal(snapshot.docs.map(doc => doc.data()), selectedRestId);
       setOrders(list);
 
       // Listen for newly added orders

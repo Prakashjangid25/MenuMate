@@ -677,6 +677,13 @@ export async function updateOrderStatus(restaurantId, orderId, status) {
   return true;
 }
 
+// Merge Firestore orders with any local-only (fallback) orders for a restaurant
+export function mergeOrdersWithLocal(firestoreOrders, restaurantId) {
+  const dbIds = new Set((firestoreOrders || []).map(o => o.id));
+  const activeMem = memOrders.filter(o => o.restaurantId === restaurantId && !dbIds.has(o.id));
+  return [...activeMem, ...(firestoreOrders || [])];
+}
+
 // Update payment-related fields on an order (e.g. PayU UPI callback)
 export async function updateOrderPayment(restaurantId, orderId, data) {
   // Strip undefined values before writing to Firestore

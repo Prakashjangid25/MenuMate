@@ -294,7 +294,11 @@ export default function QRPrintSystem({ isOpen, onClose, table, restaurant, isDa
               setTimeout(function() {
                 window.print();
                 setTimeout(function() {
-                  window.parent.document.body.removeChild(iframe);
+                  // Remove the print iframe safely (same-origin access)
+                  var f = window.frameElement;
+                  if (f && f.parentNode) {
+                    f.parentNode.removeChild(f);
+                  }
                 }, 500);
               }, 800);
             };

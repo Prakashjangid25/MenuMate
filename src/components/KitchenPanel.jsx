@@ -188,9 +188,10 @@ export default function KitchenPanel() {
   const pendingOrders = orders.filter(o => o.status === 'pending');
 
   const getOrderAge = (createdAt) => {
-    const orderTime = new Date(createdAt).getTime();
+    const t = createdAt ? new Date(createdAt).getTime() : NaN;
+    if (Number.isNaN(t)) return '—';
     const now = Date.now();
-    const diffSecs = Math.max(0, Math.floor((now - orderTime) / 1000));
+    const diffSecs = Math.max(0, Math.floor((now - t) / 1000));
     const mins = Math.floor(diffSecs / 60);
     const secs = diffSecs % 60;
     return `${mins}:${secs < 10 ? '0' : ''}${secs} min`;

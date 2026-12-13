@@ -463,11 +463,36 @@ export default function SuperAdmin() {
   };
 
   // ── Settings ──────────────────────────────────
-  const handleSaveSettings = (e) => {
+  const handleSaveSettings = async (e) => {
     e.preventDefault();
     setSettingsSaved(true);
+    try {
+      await updateDoc(doc(db, 'system', 'settings'), {
+        commissionRate: Number(commissionRate) || 0,
+        supportEmail: supportEmail || '',
+        updatedAt: new Date().toISOString()
+      }, { merge: true });
+    } catch (err) {
+      console.error('Failed to save platform settings:', err);
+    }
     setTimeout(() => setSettingsSaved(false), 3000);
   };
+
+  // Load persisted platform settings on mount
+  useEffect(() => {
+    (async () => {
+      try {
+        const snap = await getDoc(doc(db, 'system', 'settings'));
+        if (snap.exists()) {
+          const data = snap.data();
+          if (data.commissionRate !== undefined) setCommissionRate(data.commissionRate);
+          if (data.supportEmail) setSupportEmail(data.supportEmail);
+        }
+      } catch (err) {
+        console.warn('Failed to load platform settings:', err);
+      }
+    })();
+  }, []);
 
   // ── Calculations ──────────────────────────────
   const activeSubs = restaurants.filter(r => r.subscriptionStatus === 'active' && r.status === 'active').length;
