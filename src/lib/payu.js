@@ -62,11 +62,19 @@ export async function startPayuRedirect({
 }) {
   const { key, salt, env } = payuConfig(credentials);
 
+  // PayU expects amount with exactly 2 decimals (e.g. 350.00)
+  const amt = Number(amount).toFixed(2);
+
   // udf1..udf10 — we use udf1 = restaurantId, udf2 = orderId (for correlation)
   const udf = ['', restaurantId, orderId, '', '', '', '', '', '', ''];
 
-  const hashString = [key, orderId, String(amount), productinfo, firstName, email, ...udf, salt].join('|');
+  const hashString = [key, orderId, amt, productinfo, firstName, email, ...udf, salt].join('|');
   const hash = await computeSha512(hashString);
+
+  if (import.meta.env.DEV) {
+    console.info('[PayU] env/url:', env, PAYU_URLS[env] || PAYU_URLS.test);
+    console.info('[PayU] generated hash:', hash);
+  }
 
   const action = PAYU_URLS[env] || PAYU_URLS.test;
   const form = document.createElement('form');
@@ -77,7 +85,7 @@ export async function startPayuRedirect({
   const fields = {
     key,
     txnid: orderId,
-    amount: String(amount),
+    amount: amt,
     productinfo,
     firstname: firstName,
     email,
