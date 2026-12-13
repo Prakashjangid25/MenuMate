@@ -16,8 +16,8 @@
  */
 
 const PAYU_URLS = {
-  test: 'https://test.payumoney.com/payment-gateway/',
-  live: 'https://secure.payu.in/_payment',
+  test: import.meta.env.VITE_PAYU_TEST_URL || 'https://test.payu.in/_payment',
+  live: import.meta.env.VITE_PAYU_LIVE_URL || 'https://secure.payu.in/_payment',
 };
 
 export function payuConfig(overrides = {}) {
