@@ -165,21 +165,56 @@ export default function CustomerMenu() {
   useEffect(() => {
     async function loadRestaurantMenu() {
       setLoading(true);
-      const r = await getRestaurant(restId);
-      setRestaurant(r);
-      if (r) {
-        const cats = await getCategories(r.id);
-        const prods = await getProducts(r.id);
-        const cpns = await getCoupons(r.id);
-        const tbls = await getTables(r.id);
-        // Find the current table
-        const currentTable = tbls.find(t => t.id === tableId);
-        setTableData(currentTable || null);
-        setCategories(cats);
-        setProducts(prods);
-        setCoupons(cpns);
+      // Lightweight session cache (120s) so revisits/refresh are instant
+      const cacheKey = `MenuMate_menuCache_${restId}`;
+      let cached = null;
+      try {
+        const raw = sessionStorage.getItem(cacheKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.ts && Date.now() - parsed.ts < 120000 && parsed.data?.restaurant?.id === restId) {
+            cached = parsed.data;
+          }
+        }
+      } catch (e) { /* cache read ignored */ }
+
+      if (cached) {
+        setRestaurant(cached.restaurant);
+        setCategories(cached.categories || []);
+        setProducts(cached.products || []);
+        setCoupons(cached.coupons || []);
+        setTableData((cached.tables || []).find(t => t.id === tableId) || null);
+        setLoading(false);
+        return;
       }
-      setLoading(false);
+
+      // Parallel fetch — all network calls at once (instead of one-by-one)
+      try {
+        const [r, cats, prods, cpns, tbls] = await Promise.all([
+          getRestaurant(restId),
+          getCategories(restId),
+          getProducts(restId),
+          getCoupons(restId),
+          getTables(restId),
+        ]);
+        setRestaurant(r);
+        if (r) {
+          setCategories(cats);
+          setProducts(prods);
+          setCoupons(cpns);
+          setTableData(tbls.find(t => t.id === tableId) || null);
+          try {
+            sessionStorage.setItem(cacheKey, JSON.stringify({
+              ts: Date.now(),
+              data: { restaurant: r, categories: cats, products: prods, coupons: cpns, tables: tbls },
+            }));
+          } catch (e) { /* storage full ignored */ }
+        }
+      } catch (e) {
+        console.error('Load menu failed:', e);
+      } finally {
+        setLoading(false);
+      }
     }
     loadRestaurantMenu();
   }, [restId, tableId]);
