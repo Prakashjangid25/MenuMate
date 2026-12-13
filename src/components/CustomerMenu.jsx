@@ -63,6 +63,36 @@ export default function CustomerMenu() {
   const payuConfigured = isPayuConfigured();
   const [payuState, setPayuState] = useState(null); // 'processing' | 'failed' | null
 
+  // Payment method selection (Cash / UPI)
+  const [paymentMethod, setPaymentMethod] = useState('cash'); // 'cash' | 'upi'
+  const [showUpiModal, setShowUpiModal] = useState(false);
+  const [pendingUpiOrder, setPendingUpiOrder] = useState(null);
+  const [upiTrx, setUpiTrx] = useState({ utr: '' });
+
+  // Persist last placed order id per restaurant+table (survives page refresh)
+  const lastOrderKey = () => `MenuMate_lastOrder_${restId}_${tableId}`;
+
+  // Restore active order after page refresh so the menu does not reopen
+  useEffect(() => {
+    if (!restaurant) return;
+    const saved = localStorage.getItem(lastOrderKey());
+    if (!saved) return;
+    (async () => {
+      try {
+        const orders = await getOrders(restId);
+        const match = orders.find(o => o.id === saved);
+        if (match) {
+          setPlacedOrder(match);
+          setCart([]);
+          setShowCart(false);
+        }
+      } catch (e) {
+        console.warn('[MenuMate] failed to restore order:', e);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restaurant, restId, tableId]);
+
   // Handle PayU redirect-back (?payu_return=1&txnid=...)
   useEffect(() => {
     if (searchParams.get('payu_return') !== '1') return;
@@ -305,6 +335,7 @@ export default function CustomerMenu() {
           paymentStatus: 'pending',
           paymentMethod: 'UPI (PayU)'
         });
+        localStorage.setItem(lastOrderKey(), orderId);
 
         // 2. Redirect to PayU checkout
         const returnUrl = `${window.location.origin}/customer?r=${restaurant.id}&t=${tableId}&payu_return=1`;
@@ -328,11 +359,20 @@ export default function CustomerMenu() {
       return;
     }
 
-    // Fallback: direct order (no gateway configured)
+    // UPI selected but no PayU configured → show manual UPI deep-link flow
+    if (paymentMethod === 'upi') {
+      setPendingUpiOrder({ ...orderRecord, paymentStatus: 'pending', paymentMethod: 'UPI (Manual)' });
+      setShowUpiModal(true);
+      return;
+    }
+
+    // Fallback: direct order (cash at counter / no gateway configured)
     setLoading(true);
     try {
-      await createOrder(restaurant.id, orderRecord);
-      setPlacedOrder(orderRecord);
+      const cashOrder = { ...orderRecord, paymentStatus: 'pending', paymentMethod: 'Cash' };
+      await createOrder(restaurant.id, cashOrder);
+      localStorage.setItem(lastOrderKey(), cashOrder.id);
+      setPlacedOrder(cashOrder);
       setCart([]);
       setShowCart(false);
     } catch (error) {
@@ -393,6 +433,7 @@ export default function CustomerMenu() {
         updatedAt: new Date().toISOString(),
       };
       await updateOrderPayment(restaurant.id, orderId, paidOrder);
+      localStorage.setItem(lastOrderKey(), orderId);
       setPlacedOrder(paidOrder);
       setCart([]);
       setShowCart(false);
@@ -402,6 +443,39 @@ export default function CustomerMenu() {
     } finally {
       setLoading(false);
     }
+  };
+
+  // Confirm manual UPI payment (deep-link flow, no PG) — creates the order
+  const confirmUpiPayment = async () => {
+    if (!pendingUpiOrder) return;
+    setLoading(true);
+    try {
+      const finalOrder = {
+        ...pendingUpiOrder,
+        utr: upiTrx.utr.trim() || null,
+        needsStaffConfirmation: true,
+        updatedAt: new Date().toISOString(),
+      };
+      await createOrder(restaurant.id, finalOrder);
+      localStorage.setItem(lastOrderKey(), finalOrder.id);
+      setPlacedOrder(finalOrder);
+      setCart([]);
+      setShowCart(false);
+      setShowUpiModal(false);
+      setPendingUpiOrder(null);
+      setUpiTrx({ utr: '' });
+    } catch (error) {
+      console.error('UPI order failed:', error);
+      alert('Failed to place order. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Build UPI deep-link for a pending order (works without any PG)
+  const buildUpiLink = (order) => {
+    if (!order || !restaurant?.upiId) return '';
+    return `upi://pay?pa=${encodeURIComponent(restaurant.upiId)}&pn=${encodeURIComponent(restaurant.name)}&am=${Number(order.grandTotal).toFixed(2)}&cu=INR&tn=${encodeURIComponent('Order ' + order.id)}`;
   };
 
   // Filter products by category and query search
@@ -584,6 +658,7 @@ export default function CustomerMenu() {
         <div className="p-4 bg-white border-t shrink-0 text-center">
           <button 
             onClick={() => {
+              localStorage.removeItem(lastOrderKey());
               setPlacedOrder(null);
               setCart([]);
             }} 
@@ -926,6 +1001,42 @@ export default function CustomerMenu() {
 
             {/* Place checkout */}
             <div className="p-4 bg-slate-50 border-t shrink-0">
+              {/* Payment method selector */}
+              <div className="mb-3 space-y-1.5">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Payment Method</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('cash')}
+                    className={`py-2.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                      paymentMethod === 'cash'
+                        ? 'border-fuchsia-500 bg-fuchsia-50 text-fuchsia-700'
+                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                    }`}
+                  >
+                    💵 Cash at Counter
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('upi')}
+                    disabled={!restaurant.upiId && !payuConfigured}
+                    className={`py-2.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                      paymentMethod === 'upi'
+                        ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
+                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                    }`}
+                  >
+                    📱 UPI / Online
+                  </button>
+                </div>
+                {paymentMethod === 'upi' && !restaurant.upiId && !payuConfigured && (
+                  <p className="text-[10px] text-amber-600">Restaurant ne abhi UPI ID set nahi kiya — Cash select karo.</p>
+                )}
+                {paymentMethod === 'upi' && restaurant.upiId && !payuConfigured && (
+                  <p className="text-[10px] text-slate-400">UPI payment link next screen pe dikhega (0% fee).</p>
+                )}
+              </div>
+
               <button 
                 onClick={handleCheckout}
                 disabled={loading}
@@ -935,7 +1046,7 @@ export default function CustomerMenu() {
                   <span>Processing Checkout...</span>
                 ) : (
                   <>
-                    <span>Confirm Order Checkout</span>
+                    <span>{paymentMethod === 'upi' && !payuConfigured ? 'Proceed to UPI Payment' : 'Confirm Order Checkout'}</span>
                     <FiArrowRight />
                   </>
                 )}
@@ -951,6 +1062,63 @@ export default function CustomerMenu() {
               )}
             </div>
 
+          </div>
+        </div>
+      )}
+
+      {/* Manual UPI payment modal (deep-link; no PG fee) */}
+      {showUpiModal && pendingUpiOrder && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-end justify-center">
+          <div className="bg-white w-full max-w-md rounded-t-3xl p-5 max-h-[88vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-base font-extrabold text-slate-900">UPI Payment</h3>
+              <button onClick={() => setShowUpiModal(false)} className="p-1.5 rounded-full hover:bg-slate-100 text-slate-500 cursor-pointer">
+                <FiX />
+              </button>
+            </div>
+
+            <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 mb-4 text-center">
+              <p className="text-[11px] uppercase tracking-wide text-emerald-600 font-bold mb-1">Amount to pay</p>
+              <p className="text-2xl font-extrabold text-slate-900">₹{Number(pendingUpiOrder.grandTotal).toFixed(2)}</p>
+              <p className="text-[11px] text-slate-500 mt-1">Order #{pendingUpiOrder.id}</p>
+            </div>
+
+            {restaurant.upiId ? (
+              <>
+                <div className="flex flex-col items-center gap-3 mb-4">
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(buildUpiLink(pendingUpiOrder))}`}
+                    alt="UPI QR"
+                    className="w-48 h-48 rounded-2xl border border-slate-200 bg-white p-2"
+                  />
+                  <a
+                    href={buildUpiLink(pendingUpiOrder)}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 px-4 py-2.5 rounded-xl transition-colors"
+                  >
+                    Open UPI App <FiArrowRight />
+                  </a>
+                </div>
+
+                <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1">UPI Transaction ID / UTR (optional)</label>
+                <input
+                  value={upiTrx.utr}
+                  onChange={(e) => setUpiTrx({ utr: e.target.value })}
+                  placeholder="e.g. 414123456789"
+                  className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500 mb-3"
+                />
+
+                <button
+                  onClick={confirmUpiPayment}
+                  disabled={loading}
+                  className="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  {loading ? 'Placing Order...' : '✅ I have paid — Place Order'}
+                </button>
+                <p className="text-[10px] text-slate-400 text-center mt-2">Staff will confirm your payment on the counter.</p>
+              </>
+            ) : (
+              <p className="text-center text-sm text-slate-500">Restaurant ne UPI ID configure nahi kiya. Apna payment method Cash select karo.</p>
+            )}
           </div>
         </div>
       )}
