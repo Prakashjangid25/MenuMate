@@ -44,40 +44,65 @@ export default function ImageUploader({
       return;
     }
 
-    // Start upload to Firebase Storage
+    // Local compression pipeline (no Firebase Storage / billing required):
+    // resize to max 512px, encode as WebP, keep under ~750KB.
     handleUploadingState(true);
-    setProgress(0);
+    setProgress(5);
 
-    const fileExtension = file.name.split('.').pop();
-    const fileName = `uploads/${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${fileExtension}`;
-    const storageRef = ref(storage, fileName);
-    
-    const uploadTask = uploadBytesResumable(storageRef, file);
+    const MAX_DIM = 512;
+    const MAX_DATAURL = 750 * 1024; // chars ~ approx bytes
 
-    uploadTask.on(
-      'state_changed',
-      (snapshot) => {
-        const percentage = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
-        setProgress(percentage);
-      },
-      (err) => {
-        console.error("Firebase Storage Upload Error:", err);
-        setError('Upload failed. Please try again.');
-        handleUploadingState(false);
-      },
-      async () => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
         try {
-          const downloadUrl = await getDownloadURL(uploadTask.snapshot.ref);
-          onChange(downloadUrl);
+          let { width, height } = img;
+          if (width > MAX_DIM || height > MAX_DIM) {
+            const scale = Math.min(MAX_DIM / width, MAX_DIM / height);
+            width = Math.round(width * scale);
+            height = Math.round(height * scale);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          let dataUrl = canvas.toDataURL('image/webp', 0.8);
+          if (dataUrl.length > MAX_DATAURL) {
+            dataUrl = canvas.toDataURL('image/webp', 0.6);
+          }
+          if (dataUrl.length > MAX_DATAURL) {
+            dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+          }
+          if (dataUrl.length > MAX_DATAURL) {
+            setError('Image too large even after compression. Use a smaller image.');
+            handleUploadingState(false);
+            return;
+          }
+
+          setProgress(100);
+          onChange(dataUrl);
           setError('');
-        } catch (getUrlErr) {
-          console.error("Error getting download URL:", getUrlErr);
-          setError('Failed to retrieve image URL after upload.');
+        } catch (err) {
+          console.error('Image compression error:', err);
+          setError('Failed to process image. Try another file.');
         } finally {
           handleUploadingState(false);
         }
-      }
-    );
+      };
+      img.onerror = () => {
+        setError('Could not read image file.');
+        handleUploadingState(false);
+      };
+      img.src = reader.result;
+    };
+    reader.onerror = () => {
+      setError('Could not read file.');
+      handleUploadingState(false);
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleFileChange = (e) => {
@@ -257,7 +282,7 @@ export default function ImageUploader({
                       Click to upload or drag & drop
                     </p>
                     <p className="text-[10px] text-slate-400">
-                      Supports PNG, JPG, JPEG, or WEBP (Max {maxSizeMB}MB)
+                      Supports PNG, JPG, JPEG, or WEBP (Max {maxSizeMB}MB) — auto-compressed
                     </p>
                   </div>
                 </div>

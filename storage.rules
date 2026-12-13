@@ -1,0 +1,10 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Phase-1 rule: open read/write (matches current Firestore rules).
+    // TODO (Phase 0 hardening): restrict to authenticated users + uploads path only.
+    match /{allPaths=**} {
+      allow read, write: if true;
+    }
+  }
+}
