@@ -519,7 +519,18 @@ export default function CustomerMenu() {
   // Build UPI deep-link for a pending order (works without any PG)
   const buildUpiLink = (order) => {
     if (!order || !restaurant?.upiId) return '';
-    return `upi://pay?pa=${encodeURIComponent(restaurant.upiId)}&pn=${encodeURIComponent(restaurant.name)}&am=${Number(order.grandTotal).toFixed(2)}&cu=INR&tn=${encodeURIComponent('Order ' + order.id)}`;
+    const amount = Number(order.grandTotal).toFixed(2);
+    const txnRef = `MN${Date.now()}${Math.floor(1000 + Math.random() * 9000)}`;
+    const note = `Order ${order.id}`;
+    return [
+      'upi://pay?',
+      `pa=${encodeURIComponent(restaurant.upiId)}`,
+      `&pn=${encodeURIComponent(restaurant.name)}`,
+      `&am=${amount}`,
+      '&cu=INR',
+      `&tn=${encodeURIComponent(note)}`,
+      `&tr=${txnRef}`,
+    ].join('');
   };
 
   // Filter products by category and query search
