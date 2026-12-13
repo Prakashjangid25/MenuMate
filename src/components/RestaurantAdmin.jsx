@@ -1267,6 +1267,7 @@ export default function RestaurantAdmin() {
       name: currentRest.name, description: currentRest.description,
       logoUrl: currentRest.logoUrl, themeColor: currentRest.themeColor,
       taxRate: Number(currentRest.taxRate), address: currentRest.address, contact: currentRest.contact,
+      upiId: (currentRest.upiId || '').trim(),
       showPoweredBy: currentRest.showPoweredBy ?? false,
       printLayout: currentRest.printLayout || '80mm',
       autoOpenPrintDialog: currentRest.autoOpenPrintDialog ?? true,
@@ -2549,6 +2550,16 @@ export default function RestaurantAdmin() {
               {/* Billing Settings Section */}
               <div className={`pt-6 border-t ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
                 <h3 className={`text-base font-bold tracking-tight mb-4 ${isDark ? 'text-white' : 'text-slate-900'}`}>Billing Settings</h3>
+
+                {/* Digital Payments Subsection */}
+                <div className={`p-4 rounded-xl border mb-4 ${isDark ? 'bg-slate-950/50 border-slate-800' : 'bg-slate-50 border-slate-150'}`}>
+                  <h4 className={`text-xs font-bold tracking-wider uppercase mb-3 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Digital Payments (UPI)</h4>
+                  <label className={labelCls}>Restaurant UPI ID / VPA</label>
+                  <input type="text" placeholder="e.g. restaurant@upi" value={currentRest.upiId || ''} onChange={(e) => setCurrentRest({ ...currentRest, upiId: e.target.value })} className={inputCls} />
+                  <p className={`text-xs mt-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                    Customers see this on the UPI payment QR at checkout. Leave empty to disable UPI payment.
+                  </p>
+                </div>
 
                 {/* Receipt Branding Subsection */}
                 <div className={`p-4 rounded-xl border ${isDark ? 'bg-slate-950/50 border-slate-800' : 'bg-slate-50 border-slate-150'}`}>
