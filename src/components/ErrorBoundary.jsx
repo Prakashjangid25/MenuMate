@@ -24,7 +24,6 @@ export default class ErrorBoundary extends React.Component {
     if (this.state.hasError) {
       const message = this.state.error?.message || String(this.state.error || 'Unknown error');
       const stack = this.state.info?.componentStack || this.state.error?.stack || '';
-      const showDetails = import.meta.env.DEV || (this.props.showDetails && true);
       return (
         <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
           <div className="text-center space-y-3 max-w-md w-full">
@@ -32,14 +31,12 @@ export default class ErrorBoundary extends React.Component {
               ⚠️
             </div>
             <h2 className="text-lg font-bold text-slate-900">Kuch galat ho gaya</h2>
-            {showDetails && (
-              <div className="text-left bg-white border border-slate-200 rounded-xl p-3 max-h-64 overflow-auto">
-                <p className="text-[11px] font-mono text-rose-600 break-words">{message}</p>
-                {stack && (
-                  <pre className="text-[10px] font-mono text-slate-500 mt-2 whitespace-pre-wrap break-words">{stack.slice(0, 1500)}</pre>
-                )}
-              </div>
-            )}
+            <div className="text-left bg-white border border-slate-200 rounded-xl p-3 max-h-64 overflow-auto">
+              <p className="text-[11px] font-mono text-rose-600 break-words">{message}</p>
+              {stack && (
+                <pre className="text-[10px] font-mono text-slate-500 mt-2 whitespace-pre-wrap break-words">{stack.slice(0, 1500)}</pre>
+              )}
+            </div>
             <p className="text-sm text-slate-500">
               Ek unexpected error aayi. Page refresh karke dobara try karo.
             </p>
