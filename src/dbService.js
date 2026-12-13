@@ -639,6 +639,30 @@ export async function createOrder(restaurantId, order) {
   return order;
 }
 
+// Payment config per restaurant (PayU credentials) — subcollection
+export async function getRestaurantPaymentConfig(restaurantId) {
+  try {
+    const snap = await getDoc(doc(db, "restaurants", restaurantId, "paymentSettings", "payu"));
+    if (snap.exists()) return snap.data();
+  } catch (e) {
+    console.warn("Firestore error", e);
+  }
+  return null;
+}
+
+export async function updateRestaurantPaymentConfig(restaurantId, data) {
+  const cleanData = {};
+  for (const [key, value] of Object.entries(data || {})) {
+    if (value !== undefined && value !== null) cleanData[key] = value;
+  }
+  try {
+    await setDoc(doc(db, "restaurants", restaurantId, "paymentSettings", "payu"), cleanData, { merge: true });
+  } catch (e) {
+    console.warn("Firestore error", e);
+  }
+  return true;
+}
+
 export async function updateOrderStatus(restaurantId, orderId, status) {
   try {
     await updateDoc(doc(db, "restaurants", restaurantId, "orders", orderId), { status });

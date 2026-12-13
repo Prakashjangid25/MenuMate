@@ -20,16 +20,16 @@ const PAYU_URLS = {
   live: 'https://secure.payu.in/_payment',
 };
 
-export function payuConfig() {
+export function payuConfig(overrides = {}) {
   return {
-    key: import.meta.env.VITE_PAYU_MERCHANT_KEY || '',
-    salt: import.meta.env.VITE_PAYU_SALT || '',
-    env: import.meta.env.VITE_PAYU_ENV || 'test',
+    key: overrides.key || import.meta.env.VITE_PAYU_MERCHANT_KEY || '',
+    salt: overrides.salt || import.meta.env.VITE_PAYU_SALT || '',
+    env: overrides.env || import.meta.env.VITE_PAYU_ENV || 'test',
   };
 }
 
-export function isPayuConfigured() {
-  const c = payuConfig();
+export function isPayuConfigured(overrides = {}) {
+  const c = payuConfig(overrides);
   return !!(c.key && c.salt);
 }
 
@@ -58,8 +58,9 @@ export async function startPayuRedirect({
   phone = '',
   restaurantId,
   returnUrl,
+  credentials,
 }) {
-  const { key, salt, env } = payuConfig();
+  const { key, salt, env } = payuConfig(credentials);
 
   // udf1..udf10 — we use udf1 = restaurantId, udf2 = orderId (for correlation)
   const udf = ['', restaurantId, orderId, '', '', '', '', '', '', ''];

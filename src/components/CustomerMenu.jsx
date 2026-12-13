@@ -24,7 +24,8 @@ import {
   createOrder,
   getOrders,
   getTables,
-  updateOrderPayment
+  updateOrderPayment,
+  getRestaurantPaymentConfig
 } from '../dbService.js';
 import { isPayuConfigured, startPayuRedirect, verifyPayuResponse, parsePayuReturn, getPayuEnv } from '../lib/payu.js';
 
@@ -60,7 +61,8 @@ export default function CustomerMenu() {
   const youpiEnabled = !!(youpiGatewayUrl && youpiPublicKey);
 
   // PayU UPI gateway (UPI-only flow)
-  const payuConfigured = isPayuConfigured();
+  const [restPayu, setRestPayu] = useState(null); // per-restaurant PayU creds {key,salt,env}
+  const payuConfigured = isPayuConfigured(restPayu || {});
   const [payuState, setPayuState] = useState(null); // 'processing' | 'failed' | null
 
   // Payment method selection (Cash / UPI)
@@ -114,7 +116,7 @@ export default function CustomerMenu() {
         }
 
         const payload = parsePayuReturn(searchParams);
-        const { valid, reason } = await verifyPayuResponse(searchParams, import.meta.env.VITE_PAYU_SALT || '');
+        const { valid, reason } = await verifyPayuResponse(searchParams, (restPayu?.salt) || import.meta.env.VITE_PAYU_SALT || '');
 
         if (payload.status === 'success') {
           const updated = {
@@ -188,7 +190,6 @@ export default function CustomerMenu() {
         return;
       }
 
-      // Parallel fetch — all network calls at once (instead of one-by-one)
       try {
         const [r, cats, prods, cpns, tbls] = await Promise.all([
           getRestaurant(restId),
@@ -203,6 +204,10 @@ export default function CustomerMenu() {
           setProducts(prods);
           setCoupons(cpns);
           setTableData(tbls.find(t => t.id === tableId) || null);
+          try {
+            const cfg = await getRestaurantPaymentConfig(restId);
+            if (cfg && cfg.merchantKey && cfg.salt) setRestPayu({ key: cfg.merchantKey, salt: cfg.salt, env: cfg.env || 'test' });
+          } catch (e) { /* optional config, ignore */ }
           try {
             sessionStorage.setItem(cacheKey, JSON.stringify({
               ts: Date.now(),
@@ -383,6 +388,7 @@ export default function CustomerMenu() {
           email: 'guest@menumate.app',
           restaurantId: restaurant.id,
           returnUrl,
+          credentials: restPayu || {},
         });
         // Page navigates away to PayU — keep UI state until return
       } catch (error) {

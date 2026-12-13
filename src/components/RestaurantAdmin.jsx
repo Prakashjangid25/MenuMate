@@ -56,7 +56,9 @@ import {
   deleteCoupon,
   getOrders,
   updateOrderStatus,
-  updateRestaurant
+  updateRestaurant,
+  getRestaurantPaymentConfig,
+  updateRestaurantPaymentConfig
 } from '../dbService.js';
 import { useAuth } from './AuthProvider.jsx';
 import { useTheme } from '../contexts/ThemeContext.jsx';
@@ -409,6 +411,8 @@ export default function RestaurantAdmin() {
   });
 
   const [settingsStatus, setSettingsStatus] = useState('');
+  const [payuForm, setPayuForm] = useState({ merchantKey: '', salt: '', env: 'test' });
+  const [payuStatus, setPayuStatus] = useState('');
 
   // Edit Product System states
   const [editingProdId, setEditingProdId] = useState(null);
@@ -1277,6 +1281,41 @@ export default function RestaurantAdmin() {
     });
     setSettingsStatus('Settings updated successfully!');
     setTimeout(() => setSettingsStatus(''), 3000);
+  };
+
+  // Load restaurant-level PayU credentials when settings open
+  useEffect(() => {
+    if (!currentRest?.id) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const cfg = await getRestaurantPaymentConfig(currentRest.id);
+        if (!cancelled && cfg) {
+          setPayuForm({ merchantKey: cfg.merchantKey || '', salt: cfg.salt || '', env: cfg.env || 'test' });
+        }
+      } catch (e) { console.warn('load payu cfg', e); }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentRest?.id]);
+
+  // Save restaurant-level PayU credentials
+  const handleSavePayu = async (e) => {
+    e.preventDefault();
+    setPayuStatus('Saving...');
+    try {
+      await updateRestaurantPaymentConfig(currentRest.id, {
+        merchantKey: payuForm.merchantKey.trim(),
+        salt: payuForm.salt.trim(),
+        env: payuForm.env,
+        updatedAt: new Date().toISOString(),
+      });
+      setPayuStatus('PayU settings saved!');
+    } catch (err) {
+      setPayuStatus('Failed to save. Try again.');
+      console.error(err);
+    }
+    setTimeout(() => setPayuStatus(''), 3000);
   };
 
   // Helper to determine if an order falls into the selected date range
@@ -2559,6 +2598,35 @@ export default function RestaurantAdmin() {
                   <p className={`text-xs mt-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                     Customers see this on the UPI payment QR at checkout. Leave empty to disable UPI payment.
                   </p>
+                </div>
+
+                {/* PayU (Online Payment Gateway) Subsection */}
+                <div className={`p-4 rounded-xl border mb-4 ${isDark ? 'bg-slate-950/50 border-slate-800' : 'bg-slate-50 border-slate-150'}`}>
+                  <h4 className={`text-xs font-bold tracking-wider uppercase mb-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>PayU — Online Payments (Auto-Confirm)</h4>
+                  <p className={`text-xs mb-3 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                    Apna PayU merchant account (onboarding.payu.in) se key aur salt yahan daalo. Test mode me pehle check karo.
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className={labelCls}>Merchant Key</label>
+                      <input type="text" placeholder="e.g. gtKFFx" value={payuForm.merchantKey} onChange={(e) => setPayuForm({ ...payuForm, merchantKey: e.target.value })} className={inputCls} />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Salt (Secret)</label>
+                      <input type="password" placeholder="e.g. eCwWELxi" value={payuForm.salt} onChange={(e) => setPayuForm({ ...payuForm, salt: e.target.value })} className={inputCls} />
+                    </div>
+                  </div>
+                  <div className="mt-4 flex items-center gap-4">
+                    <label className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Mode:</label>
+                    <select value={payuForm.env} onChange={(e) => setPayuForm({ ...payuForm, env: e.target.value })} className={`text-xs px-3 py-2 rounded-xl border focus:outline-none ${isDark ? 'bg-slate-950 border-slate-800 text-slate-200' : 'bg-white border-slate-200 text-slate-700'}`}>
+                      <option value="test">Test (Sandbox)</option>
+                      <option value="live">Live</option>
+                    </select>
+                    <button type="button" onClick={handleSavePayu} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer">
+                      Save PayU Settings
+                    </button>
+                    {payuStatus && <span className="text-xs font-semibold text-emerald-600">{payuStatus}</span>}
+                  </div>
                 </div>
 
                 {/* Receipt Branding Subsection */}
