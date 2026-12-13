@@ -502,7 +502,7 @@ export default function LandingPage() {
               Premium Restaurant SaaS Platform
             </div>
 
-            <h1 className="hero-title text-5xl md:text-7xl lg:text-8xl font-extrabord font-display tracking-tight leading-[1.05] mb-8">
+            <h1 className="hero-title text-5xl md:text-7xl lg:text-8xl font-extrabold font-display tracking-tight leading-[1.05] mb-8">
               {heroLines.map((line, li) => (
                 <span key={li} className={`block ${line.white ? (isDark ? 'text-white' : 'text-slate-900') : 'text-transparent'}`}>
                   {line.text.split(' ').map((word, wi, arr) => (
@@ -540,7 +540,7 @@ export default function LandingPage() {
             <div className={`hero-stats mt-16 flex flex-wrap items-end justify-center gap-10 md:gap-16 border-t pt-8 w-full max-w-3xl mx-auto ${isDark ? 'border-white/5' : 'border-slate-300'}`}>
               {stats.map((stat, i) => (
                 <div key={i} className="text-center">
-                  <div className="text-3xl md:text-4xl font-extrabord font-mono text-transparent bg-clip-text bg-gradient-to-r from-violet-400 to-fuchsia-400">
+                  <div className="text-3xl md:text-4xl font-extrabold font-mono text-transparent bg-clip-text bg-gradient-to-r from-violet-400 to-fuchsia-400">
                     <span className="stat-val" data-target={stat.value}>{stat.value}</span>{stat.suffix}
                   </div>
                   <div className="text-xs text-slate-500 mt-2 uppercase tracking-wider font-medium">{stat.label}</div>
@@ -562,7 +562,7 @@ export default function LandingPage() {
               <Sparkles className="w-3 h-3" />
               Premium Features
             </div>
-            <h2 className="text-4xl md:text-5xl font-extrabord font-display tracking-tight mb-6">
+            <h2 className="text-4xl md:text-5xl font-extrabold font-display tracking-tight mb-6">
               Everything Your Restaurant Needs
             </h2>
             <p className="text-slate-400 text-lg max-w-2xl mx-auto leading-relaxed">
@@ -597,7 +597,7 @@ export default function LandingPage() {
               <Zap className="w-3 h-3" />
               Seamless Flow
             </div>
-            <h2 className="text-4xl md:text-5xl font-extrabord font-display tracking-tight mb-6">
+            <h2 className="text-4xl md:text-5xl font-extrabold font-display tracking-tight mb-6">
               From Scan To Serve
             </h2>
             <p className="text-slate-400 text-lg max-w-2xl mx-auto leading-relaxed">
@@ -611,7 +611,7 @@ export default function LandingPage() {
                 key={i}
                 className={`step-item group relative flex items-center gap-8 p-8 rounded-3xl ${isDark ? 'bg-white/[0.02] border border-white/[0.04] hover:border-white/[0.08]' : 'bg-slate-900/[0.04] border border-slate-900/[0.08] hover:border-slate-900/[0.15]'} transition-all duration-500 overflow-hidden`}
               >
-                <div className="shrink-0 w-16 h-16 rounded-2xl bg-gradient-to-br from-violet-600 to-fuchsia-600 flex items-center justify-center text-white font-extrabord text-xl font-mono shadow-2xl shadow-violet-500/30 group-hover:scale-110 transition-transform duration-500">
+                <div className="shrink-0 w-16 h-16 rounded-2xl bg-gradient-to-br from-violet-600 to-fuchsia-600 flex items-center justify-center text-white font-extrabold text-xl font-mono shadow-2xl shadow-violet-500/30 group-hover:scale-110 transition-transform duration-500">
                   {step.num}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -636,7 +636,7 @@ export default function LandingPage() {
               <ShoppingBag className="w-3 h-3" />
               Smart Table Management
             </div>
-            <h2 className="text-4xl md:text-5xl font-extrabord font-display tracking-tight mb-6">
+            <h2 className="text-4xl md:text-5xl font-extrabold font-display tracking-tight mb-6">
               Premium Table Booking
             </h2>
             <p className="text-slate-400 text-lg leading-relaxed mb-10">
@@ -735,7 +735,7 @@ export default function LandingPage() {
               <DollarSign className="w-3 h-3" />
               Simple Pricing
             </div>
-            <h2 className="text-4xl md:text-5xl font-extrabord font-display tracking-tight mb-6">
+            <h2 className="text-4xl md:text-5xl font-extrabold font-display tracking-tight mb-6">
               Choose Your Plan
             </h2>
             <p className="text-slate-400 text-lg max-w-2xl mx-auto leading-relaxed">
@@ -781,7 +781,7 @@ export default function LandingPage() {
 
                   {/* Price */}
                   <div className="relative flex items-baseline gap-1.5 mb-3">
-                    <span className={`text-5xl md:text-6xl font-extrabord font-mono tracking-tight ${plan.popular
+                    <span className={`text-5xl md:text-6xl font-extrabold font-mono tracking-tight ${plan.popular
                       ? 'text-transparent bg-clip-text bg-gradient-to-r from-fuchsia-400 via-violet-400 to-cyan-400'
                       : 'text-transparent bg-clip-text bg-gradient-to-r from-violet-400 to-fuchsia-400'
                     }`}>
@@ -836,7 +836,7 @@ export default function LandingPage() {
               <Phone className="w-3 h-3" />
               Frequently Asked
             </div>
-            <h2 className="text-4xl md:text-5xl font-extrabord font-display tracking-tight mb-6">
+            <h2 className="text-4xl md:text-5xl font-extrabold font-display tracking-tight mb-6">
               Everything You Need To Know
             </h2>
             <p className="text-slate-400 text-lg max-w-xl mx-auto leading-relaxed">
@@ -864,7 +864,7 @@ export default function LandingPage() {
           <div className="parallax-bg absolute inset-0 bg-gradient-to-br from-violet-900/30 via-transparent to-transparent" />
         </div>
         <div className={`relative z-10 max-w-4xl mx-auto text-center p-16 rounded-[3rem] backdrop-blur-xl ${isDark ? 'bg-gradient-to-br from-violet-900/20 via-fuchsia-900/20 to-transparent border border-white/[0.05]' : 'bg-gradient-to-br from-violet-100/40 via-fuchsia-100/40 to-transparent border border-slate-200'}`}>
-          <h2 className="text-4xl md:text-5xl font-extrabord font-display tracking-tight mb-6">
+          <h2 className="text-4xl md:text-5xl font-extrabold font-display tracking-tight mb-6">
             Ready To Transform Your Restaurant?
           </h2>
           <p className="text-slate-400 text-lg mb-10 max-w-xl mx-auto leading-relaxed">

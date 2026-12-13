@@ -12,9 +12,7 @@ import {
 } from 'react-icons/fi';
 
 export default function QRPrintSystem({ isOpen, onClose, table, restaurant, isDark }) {
-  if (!isOpen || !table) return null;
-
-  const tableName = table.tableName || 'Table';
+  const tableName = table?.tableName || 'Table';
   const restaurantName = restaurant?.name || 'Our Restaurant';
   
   // Scannable link for the table
@@ -54,6 +52,9 @@ export default function QRPrintSystem({ isOpen, onClose, table, restaurant, isDa
       setAccentColor('#000000'); // Black
     }
   }, [selectedTemplate]);
+
+  // Render nothing until the modal is requested (after all hooks above)
+  if (!isOpen || !table) return null;
 
   // Helper helper to get dynamic layout styling
   const getCardStyle = () => {

@@ -24,6 +24,7 @@ import {
   onSnapshot, 
   query, 
   orderBy,
+  getDocs,
   writeBatch
 } from 'firebase/firestore';
 import { useTheme } from '../contexts/ThemeContext.jsx';
@@ -235,8 +236,12 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
       // Create batch to delete floorTables first, then the floor itself
       const batch = writeBatch(db);
       
-      // Delete all floorTables under this floor
-      for (const ft of floorTables) {
+      // Delete all floorTables under this floor (fetch them for THIS floor only)
+      const ftQuery = query(
+        collection(db, 'restaurants', restaurantId, 'floors', floorId, 'floorTables')
+      );
+      const ftSnap = await getDocs(ftQuery);
+      for (const ft of ftSnap.docs) {
         batch.delete(doc(db, 'restaurants', restaurantId, 'floors', floorId, 'floorTables', ft.id));
       }
       

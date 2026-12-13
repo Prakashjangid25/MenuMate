@@ -308,7 +308,7 @@ export default function CustomerMenu() {
     const total = discountedSubtotal + tax;
 
     const orderRecord = {
-      id: `TT-${Math.floor(1000 + Math.random() * 9000)}`,
+      id: `TT-${Date.now()}${Math.floor(1000 + Math.random() * 9000)}`,
       restaurantId: restaurant.id,
       tableId: tableId,
       tableName: tableData?.tableName || `Table ${tableId}`,
@@ -821,7 +821,7 @@ export default function CustomerMenu() {
                   <div className="space-y-1.5 pt-2 flex-1 flex flex-col justify-between">
                     <div>
                       <h4 className="font-bold text-slate-900 text-xs truncate">{prod.name}</h4>
-                      <p className="text-[10px] text-slate-400 font-mono font-bold">₹{prod.price.toFixed(2)}</p>
+                      <p className="text-[10px] text-slate-400 font-mono font-bold">₹{Number(prod.price).toFixed(2)}</p>
                     </div>
 
                     <div className="pt-2 flex justify-between items-center">
@@ -871,7 +871,7 @@ export default function CustomerMenu() {
                       {prod.isSpecial && <span className="bg-violet-500 text-white font-extrabold text-[8px] uppercase px-1 rounded">Chef</span>}
                     </div>
                     <p className="text-xs text-slate-400 line-clamp-1 leading-normal font-light">{prod.description}</p>
-                    <p className="font-mono text-xs font-bold text-slate-800">₹{prod.price.toFixed(2)}</p>
+                    <p className="font-mono text-xs font-bold text-slate-800">₹{Number(prod.price).toFixed(2)}</p>
                   </div>
 
                   {/* Quantity selector overlay */}
@@ -926,7 +926,7 @@ export default function CustomerMenu() {
               <div className="space-y-1">
                 <div className="flex justify-between items-start">
                   <h3 className="text-lg font-bold font-display text-slate-900">{selectedProduct.name}</h3>
-                  <span className="font-mono text-base font-extrabold text-slate-900">₹{selectedProduct.price.toFixed(2)}</span>
+                  <span className="font-mono text-base font-extrabold text-slate-900">₹{Number(selectedProduct.price).toFixed(2)}</span>
                 </div>
                 <div className="flex gap-2">
                   {selectedProduct.isPopular && <span className="bg-fuchsia-400 text-slate-950 font-bold uppercase text-[9px] px-2 py-0.5 rounded">Popular selection</span>}

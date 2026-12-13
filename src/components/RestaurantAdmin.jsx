@@ -657,10 +657,13 @@ export default function RestaurantAdmin() {
           setCoupons(cpns);
         } catch (err) {
           console.error("Error loading restaurant collections:", err);
+        } finally {
+          setLoading(false);
         }
       }
     }, (error) => {
       console.error("Firestore restaurant status error:", error);
+      setLoading(false);
     });
 
     return () => unsubscribe();

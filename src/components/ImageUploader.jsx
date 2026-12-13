@@ -1,6 +1,4 @@
 import React, { useState, useRef } from 'react';
-import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
-import { storage } from '../firebase.js';
 import { UploadCloud, Image as ImageIcon, Link as LinkIcon, X, RefreshCw, AlertCircle, CheckCircle, Loader2 } from 'lucide-react';
 
 export default function ImageUploader({

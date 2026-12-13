@@ -220,7 +220,7 @@ export default function Onboarding() {
               >
                 {tables.length === 0 && <option value="">No tables</option>}
                 {tables.map((t) => (
-                  <option key={t.id} value={t.id}>{t.name || t.id}</option>
+                  <option key={t.id} value={t.id}>{t.tableName || t.name || t.id}</option>
                 ))}
               </select>
               <button
