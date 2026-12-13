@@ -651,6 +651,26 @@ export async function updateOrderStatus(restaurantId, orderId, status) {
   return true;
 }
 
+// Update payment-related fields on an order (e.g. PayU UPI callback)
+export async function updateOrderPayment(restaurantId, orderId, data) {
+  // Strip undefined values before writing to Firestore
+  const cleanData = {};
+  for (const [key, value] of Object.entries(data || {})) {
+    if (value !== undefined && value !== null) cleanData[key] = value;
+  }
+  try {
+    await updateDoc(doc(db, "restaurants", restaurantId, "orders", orderId), cleanData);
+  } catch (e) {
+    console.warn("Firestore error", e);
+  }
+  const idx = memOrders.findIndex(o => o.id === orderId && o.restaurantId === restaurantId);
+  if (idx >= 0) {
+    memOrders[idx] = { ...memOrders[idx], ...cleanData };
+    saveToStorage("orders", memOrders);
+  }
+  return true;
+}
+
 // SUBSCRIPTION PLANS
 export async function getSubscriptionPlans() {
   try {

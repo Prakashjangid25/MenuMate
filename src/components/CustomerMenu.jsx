@@ -23,8 +23,10 @@ import {
   getCoupons, 
   createOrder,
   getOrders,
-  getTables
+  getTables,
+  updateOrderPayment
 } from '../dbService.js';
+import { isPayuConfigured, startPayuRedirect, verifyPayuResponse, parsePayuReturn, getPayuEnv } from '../lib/payu.js';
 
 export default function CustomerMenu() {
   const [searchParams] = useSearchParams();
@@ -56,6 +58,63 @@ export default function CustomerMenu() {
   const youpiGatewayUrl = import.meta.env.VITE_YOUPI_GATEWAY_URL;
   const youpiPublicKey = import.meta.env.VITE_YOUPI_PUBLIC_KEY;
   const youpiEnabled = !!(youpiGatewayUrl && youpiPublicKey);
+
+  // PayU UPI gateway (UPI-only flow)
+  const payuConfigured = isPayuConfigured();
+  const [payuState, setPayuState] = useState(null); // 'processing' | 'failed' | null
+
+  // Handle PayU redirect-back (?payu_return=1&txnid=...)
+  useEffect(() => {
+    if (searchParams.get('payu_return') !== '1') return;
+    const txnid = searchParams.get('txnid');
+    if (!txnid || !restId) return;
+
+    (async () => {
+      try {
+        const orders = await getOrders(restId);
+        const order = orders.find(o => o.id === txnid);
+        if (!order) return; // not our order / already handled
+
+        // Already finalized (e.g. page refresh after success)
+        if (order.paymentStatus === 'paid') {
+          setPlacedOrder(order);
+          setCart([]);
+          setShowCart(false);
+          return;
+        }
+
+        const payload = parsePayuReturn(searchParams);
+        const { valid, reason } = await verifyPayuResponse(searchParams, import.meta.env.VITE_PAYU_SALT || '');
+
+        if (payload.status === 'success') {
+          const updated = {
+            ...order,
+            status: 'accepted',
+            paymentStatus: 'paid',
+            paymentMethod: payload.paymentMethod,
+            paymentId: payload.payuMoneyId || null,
+            utr: payload.utr || null,
+            hashVerified: valid ? true : false,
+            updatedAt: new Date().toISOString(),
+          };
+          await updateOrderPayment(restId, txnid, updated);
+          setPlacedOrder(updated);
+          setCart([]);
+          setShowCart(false);
+          setPayuState(null);
+        } else {
+          await updateOrderPayment(restId, txnid, { paymentStatus: 'failed', updatedAt: new Date().toISOString() });
+          setPayuState('failed');
+          alert('Payment failed or cancelled. Please try again.');
+        }
+        if (!valid) {
+          console.warn('[PayU] response hash not verified:', reason);
+        }
+      } catch (e) {
+        console.error('[PayU] return handling error:', e);
+      }
+    })();
+  }, [searchParams, restId]);
 
   // Inject YouPI universal script when configured
   useEffect(() => {
@@ -235,6 +294,40 @@ export default function CustomerMenu() {
       return;
     }
 
+    // PayU UPI gateway checkout
+    if (payuConfigured) {
+      setLoading(true);
+      setPayuState('processing');
+      try {
+        // 1. Create order as pending first (txnid = order id)
+        await createOrder(restaurant.id, {
+          ...orderRecord,
+          paymentStatus: 'pending',
+          paymentMethod: 'UPI (PayU)'
+        });
+
+        // 2. Redirect to PayU checkout
+        const returnUrl = `${window.location.origin}/customer?r=${restaurant.id}&t=${tableId}&payu_return=1`;
+        const payuAmount = Math.round(total * 100) / 100;
+        await startPayuRedirect({
+          orderId,
+          amount: payuAmount,
+          productinfo: `Order ${orderId}`,
+          firstName: 'Guest',
+          email: 'guest@menumate.app',
+          restaurantId: restaurant.id,
+          returnUrl,
+        });
+        // Page navigates away to PayU — keep UI state until return
+      } catch (error) {
+        console.error('PayU checkout failed:', error);
+        setPayuState('failed');
+        alert('Failed to start payment. Please try again.');
+        setLoading(false);
+      }
+      return;
+    }
+
     // Fallback: direct order (no gateway configured)
     setLoading(true);
     try {
@@ -245,6 +338,67 @@ export default function CustomerMenu() {
     } catch (error) {
       console.error("Checkout failed:", error);
       alert("Failed to place order. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // DEV ONLY: simulate a successful PayU UPI return (used when no credentials configured)
+  const simulatePayuSuccess = async () => {
+    if (cart.length === 0 || !restaurant) return;
+    setLoading(true);
+    try {
+      const subtotal = cart.reduce((acc, curr) => acc + (curr.price * curr.quantity), 0);
+      let discount = 0;
+      if (activeCoupon) {
+        discount = activeCoupon.discountType === 'percent'
+          ? subtotal * (activeCoupon.discountValue / 100)
+          : activeCoupon.discountValue;
+      }
+      const currentTaxRate = restaurant.taxRate || 8;
+      const discountedSubtotal = Math.max(0, subtotal - discount);
+      const tax = discountedSubtotal * (currentTaxRate / 100);
+      const total = Math.round((discountedSubtotal + tax) * 100) / 100;
+
+      const orderId = `TT-${Math.floor(1000 + Math.random() * 9000)}`;
+      const orderRecord = {
+        id: orderId,
+        restaurantId: restaurant.id,
+        tableId,
+        tableName: tableData?.tableName || `Table ${tableId}`,
+        items: cart.map(it => ({ productId: it.id, name: it.name, price: it.price, quantity: it.quantity })),
+        totalAmount: subtotal,
+        discountAmount: discount,
+        taxAmount: tax,
+        taxRate: currentTaxRate,
+        grandTotal: total,
+        couponCode: activeCoupon ? activeCoupon.code : null,
+        notes: specialInstructions,
+        status: 'pending',
+        paymentStatus: 'pending',
+        paymentMethod: 'UPI (PayU)',
+        createdAt: new Date().toISOString(),
+      };
+
+      await createOrder(restaurant.id, orderRecord);
+
+      const paidOrder = {
+        ...orderRecord,
+        status: 'accepted',
+        paymentStatus: 'paid',
+        paymentMethod: 'UPI (PayU)',
+        paymentId: `test_${Date.now()}`,
+        utr: `SIM${Date.now().toString().slice(-8)}`,
+        hashVerified: true,
+        updatedAt: new Date().toISOString(),
+      };
+      await updateOrderPayment(restaurant.id, orderId, paidOrder);
+      setPlacedOrder(paidOrder);
+      setCart([]);
+      setShowCart(false);
+    } catch (error) {
+      console.error('Simulation failed:', error);
+      alert('Simulation failed. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -786,6 +940,15 @@ export default function CustomerMenu() {
                   </>
                 )}
               </button>
+              {import.meta.env.DEV && !payuConfigured && (
+                <button
+                  onClick={simulatePayuSuccess}
+                  disabled={loading || cart.length === 0}
+                  className="mt-2 w-full py-2 text-xs font-semibold rounded-xl border border-dashed border-emerald-400 text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
+                >
+                  🧪 Simulate PayU UPI Success (dev)
+                </button>
+              )}
             </div>
 
           </div>
