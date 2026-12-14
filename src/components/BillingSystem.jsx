@@ -65,6 +65,50 @@ async function getRobotoFontBase64() {
   return null;
 }
 
+/**
+ * Shared "send bill via WhatsApp" flow, used by both BillingSystem and
+ * ReusableBillPreviewModal. Builds the PDF via the provided builder
+ * (each component supplies its own), uploads it to Firebase Storage and
+ * opens wa.me with the ready message.
+ */
+export async function sendBillViaWhatsApp({ billData, rest, phone, setPhone, onShowStatus, buildPdf }) {
+  let p = (phone || '').replace(/\D/g, '');
+  if (!p || p.length < 10) {
+    const entered = prompt("Enter customer WhatsApp number (with country code, e.g. 919876543210):");
+    if (!entered) return;
+    p = entered.replace(/\D/g, '');
+    if (!p || p.length < 10) {
+      alert("Invalid phone number.");
+      return;
+    }
+    if (setPhone) setPhone(entered);
+  }
+  try {
+    if (onShowStatus) onShowStatus("Preparing bill for WhatsApp...");
+    const doc = await buildPdf(billData);
+    const blob = doc.output('blob');
+
+    if (onShowStatus) onShowStatus("Uploading bill...");
+    const { getStorage, ref, uploadBytes, getDownloadURL } = await import('firebase/storage');
+    const fileRef = ref(getStorage(app), `bills/${rest?.id}/${billData.billNumber}.pdf`);
+    await uploadBytes(fileRef, blob);
+    const url = await getDownloadURL(fileRef);
+
+    const msg = `Hello! Your bill from ${rest?.name || 'our restaurant'}:\n` +
+      `Bill No: ${billData.billNumber}\n` +
+      `Date: ${billData.date} ${billData.time}\n` +
+      `Total: Rs.${Number(billData.grandTotal).toFixed(2)}\n\n` +
+      `View/Download receipt: ${url}\n\n` +
+      `Thank you for dining with us!`;
+    const waUrl = `https://wa.me/${p}?text=${encodeURIComponent(msg)}`;
+    window.open(waUrl, '_blank');
+    if (onShowStatus) onShowStatus("WhatsApp opened with bill link.");
+  } catch (err) {
+    console.error("WhatsApp send failed:", err);
+    alert("Failed to send bill via WhatsApp. See console.");
+  }
+}
+
 export default function BillingSystem({ 
   products = [], 
   categories = [], 
@@ -459,43 +503,14 @@ export default function BillingSystem({
   };
 
   // Send bill to customer via WhatsApp (uploads PDF to Firebase Storage, opens wa.me)
-  const sendToWhatsApp = async (billData) => {
-    let phone = (customerPhone || '').replace(/\D/g, '');
-    if (!phone || phone.length < 10) {
-      const entered = prompt("Enter customer WhatsApp number (with country code, e.g. 919876543210):");
-      if (!entered) return;
-      phone = entered.replace(/\D/g, '');
-      if (!phone || phone.length < 10) {
-        alert("Invalid phone number.");
-        return;
-      }
-      setCustomerPhone(entered);
-    }
-    try {
-      if (onShowStatus) onShowStatus("Preparing bill for WhatsApp...");
-      const doc = await buildReceiptPDF(billData);
-      const blob = doc.output('blob');
-
-      if (onShowStatus) onShowStatus("Uploading bill...");
-      const { getStorage, ref, uploadBytes, getDownloadURL } = await import('firebase/storage');
-      const fileRef = ref(getStorage(app), `bills/${currentRest.id}/${billData.billNumber}.pdf`);
-      await uploadBytes(fileRef, blob);
-      const url = await getDownloadURL(fileRef);
-
-      const msg = `Hello! Your bill from ${currentRest?.name || 'our restaurant'}:\n` +
-        `Bill No: ${billData.billNumber}\n` +
-        `Date: ${billData.date} ${billData.time}\n` +
-        `Total: Rs.${Number(billData.grandTotal).toFixed(2)}\n\n` +
-        `View/Download receipt: ${url}\n\n` +
-        `Thank you for dining with us!`;
-      const waUrl = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
-      window.open(waUrl, '_blank');
-      if (onShowStatus) onShowStatus("WhatsApp opened with bill link.");
-    } catch (err) {
-      console.error("WhatsApp send failed:", err);
-      alert("Failed to send bill via WhatsApp. See console.");
-    }
-  };
+  const sendToWhatsApp = (billData) => sendBillViaWhatsApp({
+    billData,
+    rest: currentRest,
+    phone: customerPhone,
+    setPhone: setCustomerPhone,
+    onShowStatus,
+    buildPdf: buildReceiptPDF
+  });
 
   // Trigger Print Receipt (Uses saved layout preferences or explicit override)
   const printReceipt = (billData, overrideLayout = null) => {
@@ -1631,6 +1646,34 @@ export function ReusableBillPreviewModal({
     }, currentRest, overrideLayout);
   };
 
+  const sendToWhatsApp = () => {
+    const billData = {
+      billNumber,
+      orderType,
+      tableNumber: selectedTableNumber,
+      items,
+      subtotal,
+      discount: discount || 0,
+      gstEnabled,
+      gstRate: taxRate,
+      gstAmount,
+      serviceChargeEnabled,
+      serviceChargeRate,
+      serviceChargeAmount,
+      grandTotal,
+      date: new Date().toLocaleDateString('en-GB'),
+      time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+    };
+    return sendBillViaWhatsApp({
+      billData,
+      rest: currentRest,
+      phone: '',
+      setPhone: null,
+      onShowStatus,
+      buildPdf: downloadPDF
+    });
+  };
+
   const handleSave = async () => {
     if (!currentRest?.id) return;
     if (items.length === 0) {
@@ -1989,23 +2032,7 @@ export function ReusableBillPreviewModal({
               </button>
 
               <button
-                onClick={() => sendToWhatsApp({
-                  billNumber,
-                  orderType,
-                  tableNumber: selectedTableNumber,
-                  items,
-                  subtotal,
-                  discount: discount || 0,
-                  gstEnabled,
-                  gstRate: taxRate,
-                  gstAmount,
-                  serviceChargeEnabled,
-                  serviceChargeRate,
-                  serviceChargeAmount,
-                  grandTotal,
-                  date: new Date().toLocaleDateString('en-GB'),
-                  time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
-                })}
+                onClick={sendToWhatsApp}
                 className={`w-full py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer border ${
                   isDark ? 'border-green-800 bg-green-900/40 hover:bg-green-900/60 text-green-400' : 'border-green-200 bg-green-50 hover:bg-green-100 text-green-700'
                 }`}

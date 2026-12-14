@@ -159,7 +159,7 @@ function RestaurantAdmin() {
 
     const discount = Number(order.discountAmount || order.discount || order.couponDiscount || 0);
     const taxAmount = Number(order.taxAmount || order.gstAmount || order.tax || 0);
-    const taxRate = Number(order.taxRate || order.gstRate || currentRest?.taxRate || 5);
+    const taxRate = Number(order.taxRate ?? order.gstRate ?? currentRest?.taxRate ?? 5);
     const serviceChargeAmount = Number(order.serviceChargeAmount || order.serviceCharge || 0);
     const serviceChargeRate = Number(order.serviceChargeRate || 5);
 
@@ -969,7 +969,12 @@ function RestaurantAdmin() {
 
   // ── Order Operations ──────────────────────────
   const handleUpdateStatus = async (orderId, newStatus) => {
-    await updateOrderStatus(currentRest.id, orderId, newStatus);
+    try {
+      await updateOrderStatus(currentRest.id, orderId, newStatus);
+    } catch (err) {
+      console.error('Failed to update order status:', err);
+      alert('Failed to update order status. Please try again.');
+    }
   };
 
   const formatOrderDateTime = (createdAtStr) => {

@@ -79,6 +79,7 @@ function TableMenu({ searchParams, restId, tableId }) {
 
   // Subscribe only to this table's current ticket, including on refresh.
   const lastOrderKey = 'MenuMate_lastOrder_' + restId + '_' + tableId;
+  const cartKey = 'MenuMate_cart_' + restId + '_' + tableId;
   const [savedId, setSavedId] = useState(() => {
     try { return localStorage.getItem(lastOrderKey); } catch { return null; }
   });
@@ -115,6 +116,64 @@ function TableMenu({ searchParams, restId, tableId }) {
   const rememberOrder = id => {
     try { localStorage.setItem(lastOrderKey, id); } catch { /* optional storage */ }
   };
+
+  // ── Cart persistence (survives refresh) ──────────
+  // Restore the saved cart once products are loaded, re-mapping onto current
+  // product data, using current prices and dropping unavailable/deleted items.
+  useEffect(() => {
+    if (!restaurant || !products.length) return;
+    let restored = null;
+    try {
+      const raw = localStorage.getItem(cartKey);
+      if (raw) restored = JSON.parse(raw);
+    } catch { /* storage errors ignored */ }
+    if (!Array.isArray(restored) || restored.length === 0) return;
+    const next = restored
+      .map(savedItem => {
+        const prod = products.find(p => p.id === savedItem.id);
+        if (!prod || prod.isAvailable === false) return null;
+        return {
+          ...savedItem,
+          name: prod.name,
+          price: Number(prod.price),
+          description: prod.description || '',
+          imageUrl: prod.imageUrl || '',
+          isAvailable: true,
+          isSpecial: !!prod.isSpecial,
+          isPopular: !!prod.isPopular,
+          categoryId: prod.categoryId,
+        };
+      })
+      .filter(Boolean);
+    if (next.length > 0) setCart(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restaurant, products]);
+
+  // Persist the cart whenever it changes (keyed by restaurant + table)
+  useEffect(() => {
+    if (!restaurant) return;
+    try {
+      if (cart.length > 0) localStorage.setItem(cartKey, JSON.stringify(cart));
+      else localStorage.removeItem(cartKey);
+    } catch { /* storage errors ignored */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cart, restaurant]);
+
+  // Clear the saved cart after a successful order
+  useEffect(() => {
+    if (placedOrder) {
+      try { localStorage.removeItem(cartKey); } catch { /* storage errors ignored */ }
+    }
+  }, [placedOrder]);
+
+  // Drop an applied coupon when the cart falls below its minimum amount
+  useEffect(() => {
+    if (!activeCoupon) return;
+    const sub = cart.reduce((acc, curr) => acc + (Number(curr.price) * curr.quantity), 0);
+    if (sub < (Number(activeCoupon.minOrderAmount) || 0)) {
+      setActiveCoupon(null);
+    }
+  }, [cart, activeCoupon]);
 
   // Handle PayU redirect-back (?payu_return=1&txnid=...)
   useEffect(() => {
@@ -293,7 +352,7 @@ function TableMenu({ searchParams, restId, tableId }) {
       }
     }
 
-    const currentTaxRate = restaurant.taxRate || 8;
+    const currentTaxRate = restaurant.taxRate ?? 8;
     const discountedSubtotal = Math.max(0, subtotal - discount);
     const tax = discountedSubtotal * (currentTaxRate / 100);
     const total = discountedSubtotal + tax;
@@ -431,7 +490,7 @@ function TableMenu({ searchParams, restId, tableId }) {
           ? subtotal * (activeCoupon.discountValue / 100)
           : activeCoupon.discountValue;
       }
-      const currentTaxRate = restaurant.taxRate || 8;
+      const currentTaxRate = restaurant.taxRate ?? 8;
       const discountedSubtotal = Math.max(0, subtotal - discount);
       const tax = discountedSubtotal * (currentTaxRate / 100);
       const total = Math.round((discountedSubtotal + tax) * 100) / 100;
@@ -549,7 +608,7 @@ function TableMenu({ searchParams, restId, tableId }) {
       cartDiscount = activeCoupon.discountValue;
     }
   }
-  const cartTax = (cartSubtotal - cartDiscount) * ((restaurant?.taxRate || 8) / 100);
+  const cartTax = (cartSubtotal - cartDiscount) * ((restaurant?.taxRate ?? 8) / 100);
   const cartGrandTotal = Math.max(0, cartSubtotal - cartDiscount + cartTax);
 
   if ((loading && !restaurant) || (restoring && !placedOrder && restId)) {
@@ -608,7 +667,7 @@ function TableMenu({ searchParams, restId, tableId }) {
     const serviceChargeVal = placedOrder.serviceChargeAmount ?? 0;
     const grandTotalVal = placedOrder.grandTotal ?? 0;
     const couponCodeVal = placedOrder.couponCode;
-    const taxRateVal = placedOrder.taxRate || restaurant?.taxRate;
+    const taxRateVal = placedOrder.taxRate ?? restaurant?.taxRate;
 
     return (
       <div className="customer-view min-h-screen bg-slate-50 flex flex-col max-w-md mx-auto relative shadow-2xl overflow-hidden border-x">
@@ -1040,7 +1099,7 @@ function TableMenu({ searchParams, restId, tableId }) {
                   </div>
                 )}
                 <div className="flex justify-between">
-                  <span>Taxes & Service ({restaurant.taxRate || 8}%)</span>
+                  <span>Taxes & Service ({restaurant.taxRate ?? 8}%)</span>
                   <span className="font-mono text-slate-700 font-bold">₹{cartTax.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-sm font-bold text-slate-900 pt-1.5 border-t border-dashed">

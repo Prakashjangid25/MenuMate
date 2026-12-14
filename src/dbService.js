@@ -160,25 +160,6 @@ let memPlans = loadFromStorage("subscriptionPlans", SEED_PLANS);
 // Initialize / Sync with Firestore if possible
 export async function seedDatabaseIfEmpty() {
   try {
-    // 0. Seed Super Admin Security Key
-    const systemSettingsRef = doc(db, "system", "settings");
-    const systemSettingsSnap = await getDoc(systemSettingsRef);
-    if (!systemSettingsSnap.exists()) {
-      console.log("Seeding system settings with Super Admin security key...");
-      await setDoc(systemSettingsRef, {
-        superAdminSecurityKey: "PRAKASH-2002-07-25"
-      });
-    } else {
-      const systemSettingsData = systemSettingsSnap.data();
-      if (systemSettingsData.superAdminSecurityKey !== "PRAKASH-2002-07-25") {
-        console.log("Updating superAdminSecurityKey in system settings...");
-        await setDoc(systemSettingsRef, {
-          ...systemSettingsData,
-          superAdminSecurityKey: "PRAKASH-2002-07-25"
-        }, { merge: true });
-      }
-    }
-
     // 1. Seed Subscription Plans
     const plansColl = collection(db, "subscriptionPlans");
     const plansSnap = await getDocs(plansColl);
@@ -661,11 +642,8 @@ export async function updateRestaurantPaymentConfig(restaurantId, data) {
 }
 
 export async function updateOrderStatus(restaurantId, orderId, status) {
-  try {
-    await updateDoc(doc(db, "restaurants", restaurantId, "orders", orderId), { status });
-  } catch (e) {
-    console.warn("Firestore error", e);
-  }
+  // DB write must succeed first; errors propagate to the caller
+  await updateDoc(doc(db, "restaurants", restaurantId, "orders", orderId), { status });
   const idx = memOrders.findIndex(o => o.id === orderId && o.restaurantId === restaurantId);
   if (idx >= 0) {
     memOrders[idx].status = status;

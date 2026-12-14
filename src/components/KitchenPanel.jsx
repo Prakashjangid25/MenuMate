@@ -194,7 +194,12 @@ export default function KitchenPanel() {
   };
 
   const handleUpdateStatus = async (orderId, nextStatus) => {
-    await updateOrderStatus(selectedRestId, orderId, nextStatus);
+    try {
+      await updateOrderStatus(selectedRestId, orderId, nextStatus);
+    } catch (err) {
+      console.error('Failed to update order status:', err);
+      alert('Failed to update order status. Please try again.');
+    }
   };
 
   // Filter orders by categories

@@ -1,8 +1,17 @@
 /**
- * EasyDine Printing System
+ * MenuMate Printing System
  * Provides 58mm Thermal, 80mm Thermal, and A4 Tax Invoice templates
  * with customizable restaurant preferences.
  */
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 export function generatePrintHTML(billData, currentRest, layoutOverride = null) {
   const layout = layoutOverride || currentRest?.printLayout || '80mm';
@@ -10,11 +19,11 @@ export function generatePrintHTML(billData, currentRest, layoutOverride = null) 
   const includePoweredBy = currentRest?.includePoweredByInPrint ?? (currentRest?.showPoweredBy ?? true);
 
   const logoHtml = (includeLogo && currentRest?.logoUrl) 
-    ? `<img src="${currentRest.logoUrl}" class="brand-logo" alt="Logo" /><br/>` 
+    ? `<img src="${escapeHtml(currentRest.logoUrl)}" class="brand-logo" alt="Logo" /><br/>` 
     : '';
     
   const poweredByHtml = includePoweredBy 
-    ? `<div class="powered-by">Powered by EasyDine</div>` 
+    ? `<div class="powered-by">Powered by MenuMate</div>` 
     : '';
 
   const dateStr = billData.date || new Date().toLocaleDateString('en-GB');
@@ -142,7 +151,7 @@ export function generatePrintHTML(billData, currentRest, layoutOverride = null) 
             <div class="brand-section">
               ${(includeLogo && currentRest?.logoUrl) ? `<img src="${currentRest.logoUrl}" class="brand-logo" alt="Logo" />` : ''}
               <div>
-                <h1 class="brand-title">${currentRest?.name || 'EASYDINE'}</h1>
+                <h1 class="brand-title">${currentRest?.name || 'MENUMATE'}</h1>
                 ${currentRest?.address ? `<p class="brand-sub">${currentRest.address}</p>` : ''}
                 ${currentRest?.contact ? `<p class="brand-sub">Phone: ${currentRest.contact}</p>` : ''}
               </div>
@@ -225,123 +234,123 @@ export function generatePrintHTML(billData, currentRest, layoutOverride = null) 
 
   // Thermal Templates (58mm and 80mm)
   const is58 = layout === '58mm';
-  const paperWidth = is58 ? '58mm' : '80mm';
+  // 58mm paper -> max content width 48mm; 80mm -> 72mm (also fits 64mm print area)
+  const maxWidth = is58 ? '48mm' : '72mm';
   const fontSize = is58 ? '10px' : '11px';
   const headerFontSize = is58 ? '14px' : '16px';
   const totalFontSize = is58 ? '13px' : '15px';
   const logoMaxHeight = is58 ? '32px' : '42px';
-  const padding = is58 ? '2mm 1mm' : '4mm 2mm';
 
   return `
     <!DOCTYPE html>
     <html>
       <head>
         <meta charset="utf-8" />
-        <title>Print Bill - ${billData.billNumber || 'Bill'}</title>
+        <title>Print Bill - ${escapeHtml(billData.billNumber) || 'Bill'}</title>
         <style>
-          @page { size: ${paperWidth} auto; margin: 0; }
+          @page { margin: 0; }
           * { box-sizing: border-box; }
           body {
-            width: ${paperWidth};
-            max-width: ${paperWidth};
-            margin: 0 auto;
-            padding: ${padding};
+            width: 100%;
+            max-width: ${maxWidth};
+            margin: 0;
+            padding: 0 1mm;
             font-family: 'Courier New', Courier, monospace;
             font-size: ${fontSize};
-            line-height: 1.25;
+            line-height: 1.3;
             color: #000;
             background: #fff;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
           }
           .text-center { text-align: center; }
-          .text-right { text-align: right; }
           .bold { font-weight: bold; }
+          .nowrap { white-space: nowrap; }
           .divider { border-top: 1px dashed #000; margin: 5px 0; }
           .double-divider { border-top: 2px double #000; margin: 5px 0; }
           .flex { display: flex; justify-content: space-between; gap: 2px; }
-          .brand-logo { max-height: ${logoMaxHeight}; margin-bottom: 3px; border-radius: 2px; }
-          .items-table { width: 100%; border-collapse: collapse; margin: 4px 0; table-layout: fixed; }
-          .items-table th, .items-table td { text-align: left; padding: 2px 0; font-size: ${fontSize}; word-wrap: break-word; }
-          .items-table th.right, .items-table td.right { text-align: right; }
+          .brand-logo { max-width: 100%; max-height: ${logoMaxHeight}; height: auto; margin-bottom: 3px; }
+          .items { margin: 4px 0; }
+          .item { margin-bottom: 4px; }
+          .item-name { word-wrap: break-word; overflow-wrap: anywhere; }
+          .item-line { display: flex; justify-content: space-between; gap: 2px; }
           .grand-total { font-size: ${totalFontSize}; font-weight: bold; margin-top: 4px; }
-          .powered-by { font-size: 8px; color: #666; margin-top: 8px; }
+          .powered-by { font-size: 9px; color: #000; margin-top: 8px; }
+          .actions { margin: 8px 0 4px; text-align: center; }
+          .actions button { font-size: 12px; padding: 4px 12px; margin: 0 4px; cursor: pointer; }
+          @media print {
+            .actions { display: none !important; }
+          }
         </style>
       </head>
       <body>
         <div class="text-center">
           ${logoHtml}
-          <div><span class="bold" style="font-size: ${headerFontSize};">${currentRest?.name || 'EASYDINE'}</span></div>
-          ${currentRest?.address ? `<div style="font-size: 9px;">${currentRest.address}</div>` : ''}
-          ${currentRest?.contact ? `<div style="font-size: 9px;">Tel: ${currentRest.contact}</div>` : ''}
+          <div><span class="bold" style="font-size: ${headerFontSize};">${escapeHtml(currentRest?.name) || 'MENUMATE'}</span></div>
+          ${currentRest?.address ? `<div>${escapeHtml(currentRest.address)}</div>` : ''}
+          ${currentRest?.contact ? `<div>Tel: ${escapeHtml(currentRest.contact)}</div>` : ''}
+          ${currentRest?.gstin ? `<div>GSTIN: ${escapeHtml(currentRest.gstin)}</div>` : ''}
+          ${currentRest?.fssaiNo ? `<div>FSSAI: ${escapeHtml(currentRest.fssaiNo)}</div>` : ''}
           <div style="margin-top: 4px;"><span class="bold" style="font-size: 11px; border: 1px solid #000; padding: 1px 5px; display: inline-block;">TAX INVOICE</span></div>
         </div>
 
         <div class="divider" style="margin-top: 8px;"></div>
-        <div class="flex">
-          <div>Bill No: <span class="bold">${billData.billNumber || 'N/A'}</span></div>
-          <div>Date: ${dateStr}</div>
-        </div>
-        <div class="flex">
-          <div>Type: <span class="bold">${billData.orderType || 'N/A'}</span></div>
-          <div>Time: ${timeStr}</div>
-        </div>
-        ${billData.orderType === 'Table' ? `<div>Table: <span class="bold">${billData.tableNumber || 'N/A'}</span></div>` : ''}
+        <div>Bill No: <span class="bold">${escapeHtml(billData.billNumber) || 'N/A'}</span></div>
+        <div>Date: ${escapeHtml(dateStr)}</div>
+        <div>Time: ${escapeHtml(timeStr)}</div>
+        <div>Type: <span class="bold">${escapeHtml(billData.orderType) || 'N/A'}</span></div>
+        ${billData.orderType === 'Table' ? `<div>Table: <span class="bold">${escapeHtml(billData.tableNumber) || 'N/A'}</span></div>` : ''}
         <div class="divider"></div>
 
-        <table class="items-table">
-          <thead>
-            <tr>
-              <th style="width: 45%;">Item</th>
-              <th class="right" style="width: 15%;">Qty</th>
-              <th class="right" style="width: 20%;">Price</th>
-              <th class="right" style="width: 20%;">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${items.map(it => `
-              <tr>
-                <td>${it.name}</td>
-                <td class="right">${it.quantity}</td>
-                <td class="right">₹${Number(it.price).toFixed(2)}</td>
-                <td class="right">₹${Number(it.subtotal || (it.price * it.quantity)).toFixed(2)}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
+        <div class="items">
+          ${items.map(it => `
+            <div class="item">
+              <div class="item-name">${escapeHtml(it.name)}</div>
+              <div class="item-line">
+                <span>${Number(it.quantity)} × ₹${Number(it.price).toFixed(2)}</span>
+                <span class="nowrap">₹${Number(it.subtotal || (it.price * it.quantity)).toFixed(2)}</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
 
         <div class="divider"></div>
         <div class="flex">
           <span>Subtotal:</span>
-          <span>₹${subtotal.toFixed(2)}</span>
+          <span class="nowrap">₹${subtotal.toFixed(2)}</span>
         </div>
         ${discount > 0 ? `
-          <div class="flex" style="font-weight: bold;">
+          <div class="flex bold">
             <span>Coupon Discount:</span>
-            <span>-₹${discount.toFixed(2)}</span>
+            <span class="nowrap">-₹${discount.toFixed(2)}</span>
           </div>
         ` : ''}
         ${gstEnabled ? `
           <div class="flex">
             <span>GST (${gstRate}%):</span>
-            <span>₹${gstAmount.toFixed(2)}</span>
+            <span class="nowrap">₹${gstAmount.toFixed(2)}</span>
           </div>
         ` : ''}
         ${serviceChargeEnabled ? `
           <div class="flex">
             <span>Service Charge (${serviceChargeRate}%):</span>
-            <span>₹${serviceChargeAmount.toFixed(2)}</span>
+            <span class="nowrap">₹${serviceChargeAmount.toFixed(2)}</span>
           </div>
         ` : ''}
 
         <div class="divider"></div>
         <div class="flex grand-total">
           <span>GRAND TOTAL:</span>
-          <span>₹${grandTotal.toFixed(2)}</span>
+          <span class="nowrap">₹${grandTotal.toFixed(2)}</span>
         </div>
         <div class="double-divider"></div>
 
-        <div class="text-center" style="margin-top: 10px; font-size: 9px;">
+        <div class="actions">
+          <button type="button" onclick="window.print()">Print</button>
+          <button type="button" onclick="window.close()">Close</button>
+        </div>
+
+        <div class="text-center" style="margin-top: 10px;">
           <div>Thank you for dining with us!</div>
           <div class="bold">Visit Again</div>
           ${poweredByHtml}
@@ -363,13 +372,39 @@ export function executePrint(billData, currentRest, layoutOverride = null) {
   printWindow.document.close();
   printWindow.focus();
 
+  // Close automatically after printing completes (not right after print()).
+  printWindow.onafterprint = () => { try { printWindow.close(); } catch { /* ignore */ } };
+
   const autoOpen = currentRest?.autoOpenPrintDialog ?? true;
-  if (autoOpen) {
-    setTimeout(() => {
-      printWindow.print();
-      printWindow.close();
-    }, 300);
+  if (!autoOpen) return;
+
+  // Wait for all images (e.g. logo) to load or fail, capped at 3 seconds.
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    printWindow.focus();
+    printWindow.print();
+  };
+  const images = Array.from(printWindow.document.images);
+  const safety = setTimeout(finish, 3000);
+  if (images.length === 0) {
+    clearTimeout(safety);
+    finish();
+    return;
   }
+  let remaining = images.length;
+  const onImageDone = () => {
+    remaining -= 1;
+    if (remaining <= 0) {
+      clearTimeout(safety);
+      finish();
+    }
+  };
+  images.forEach(img => {
+    if (img.complete) onImageDone();
+    else { img.onload = onImageDone; img.onerror = onImageDone; }
+  });
 }
 
 export default executePrint;
