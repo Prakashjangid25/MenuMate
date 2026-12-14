@@ -276,8 +276,7 @@ export default function BillingSystem({
       // Start from active order totals
       const activeSubtotal = activeOrders.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
       const activeDiscount = activeOrders.reduce((sum, o) => sum + Number(o.discountAmount || 0), 0);
-      const activeGst = activeOrders.reduce((sum, o) => sum + Number(o.taxAmount || 0), 0);
-      
+
       // Add any manually-added cart items not already represented in active orders
       const activeItemNames = new Set();
       activeOrders.forEach(o => o.items?.forEach(it => activeItemNames.add(it.name || it.id)));
@@ -285,18 +284,18 @@ export default function BillingSystem({
         if (activeItemNames.has(item.name || item.id)) return sum;
         return sum + Number(item.price || 0) * Number(item.quantity || 1);
       }, 0);
-      const extraGst = gstEnabled ? (extraSubtotal * (currentRest?.taxRate ? Number(currentRest.taxRate) : 8)) / 100 : 0;
-      
+
       const subtotalVal = activeSubtotal + extraSubtotal;
       const discountVal = activeDiscount;
-      const gstAmountVal = activeGst + extraGst;
+      const taxRateVal = Number(currentRest?.taxRate ?? 8);
+      const gstAmountVal = gstEnabled ? (subtotalVal * taxRateVal) / 100 : 0;
       const serviceChargeAmountVal = serviceChargeEnabled ? (subtotalVal * serviceChargeRate) / 100 : 0;
       const grandTotalVal = Math.max(0, subtotalVal - discountVal + gstAmountVal + serviceChargeAmountVal);
 
       return {
         subtotal: subtotalVal,
         discount: discountVal,
-        taxRate: currentRest?.taxRate ? Number(currentRest.taxRate) : 8,
+        taxRate: taxRateVal,
         gstAmount: gstAmountVal,
         serviceChargeAmount: serviceChargeAmountVal,
         grandTotal: grandTotalVal
@@ -304,7 +303,7 @@ export default function BillingSystem({
     }
 
     const subtotalVal = itemsList.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-    const taxRateVal = currentRest?.taxRate ? Number(currentRest.taxRate) : 5;
+    const taxRateVal = Number(currentRest?.taxRate ?? 5);
     const gstAmountVal = gstEnabled ? (subtotalVal * taxRateVal) / 100 : 0;
     const serviceChargeAmountVal = serviceChargeEnabled ? (subtotalVal * serviceChargeRate) / 100 : 0;
     const grandTotalVal = subtotalVal + gstAmountVal + serviceChargeAmountVal;
@@ -1423,8 +1422,7 @@ export function ReusableBillPreviewModal({
       // Start from active order totals
       const activeSubtotal = activeOrders.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
       const activeDiscount = activeOrders.reduce((sum, o) => sum + Number(o.discountAmount || 0), 0);
-      const activeGst = activeOrders.reduce((sum, o) => sum + Number(o.taxAmount || 0), 0);
-      
+
       // Add any manually-added cart items not already represented in active orders
       const activeItemNames = new Set();
       activeOrders.forEach(o => o.items?.forEach(it => activeItemNames.add(it.name || it.id)));
@@ -1432,18 +1430,18 @@ export function ReusableBillPreviewModal({
         if (activeItemNames.has(item.name || item.id)) return sum;
         return sum + Number(item.price || 0) * Number(item.quantity || 1);
       }, 0);
-      const extraGst = gstEnabled ? (extraSubtotal * (currentRest?.taxRate ? Number(currentRest.taxRate) : 8)) / 100 : 0;
-      
+
       const subtotalVal = activeSubtotal + extraSubtotal;
       const discountVal = activeDiscount;
-      const gstAmountVal = activeGst + extraGst;
+      const taxRateVal = Number(currentRest?.taxRate ?? 8);
+      const gstAmountVal = gstEnabled ? (subtotalVal * taxRateVal) / 100 : 0;
       const serviceChargeAmountVal = serviceChargeEnabled ? (subtotalVal * serviceChargeRate) / 100 : 0;
       const grandTotalVal = Math.max(0, subtotalVal - discountVal + gstAmountVal + serviceChargeAmountVal);
 
       return {
         subtotal: subtotalVal,
         discount: discountVal,
-        taxRate: currentRest?.taxRate ? Number(currentRest.taxRate) : 8,
+        taxRate: taxRateVal,
         gstAmount: gstAmountVal,
         serviceChargeAmount: serviceChargeAmountVal,
         grandTotal: grandTotalVal
@@ -1451,7 +1449,7 @@ export function ReusableBillPreviewModal({
     }
 
     const subtotalVal = itemsList.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-    const taxRateVal = currentRest?.taxRate ? Number(currentRest.taxRate) : 5;
+    const taxRateVal = Number(currentRest?.taxRate ?? 5);
     const gstAmountVal = gstEnabled ? (subtotalVal * taxRateVal) / 100 : 0;
     const serviceChargeAmountVal = serviceChargeEnabled ? (subtotalVal * serviceChargeRate) / 100 : 0;
     const grandTotalVal = subtotalVal + gstAmountVal + serviceChargeAmountVal;
