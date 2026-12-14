@@ -27,12 +27,12 @@ export default class ErrorBoundary extends React.Component {
       return (
         <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
           <div className="text-center space-y-3 max-w-md w-full">
-            <div className="mx-auto w-14 h-14 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center text-2xl">
+            <div className="mx-auto w-14 h-14 rounded-full bg-red-50 text-red-500 flex items-center justify-center text-2xl">
               ⚠️
             </div>
             <h2 className="text-lg font-bold text-slate-900">Kuch galat ho gaya</h2>
             <div className="text-left bg-white border border-slate-200 rounded-xl p-3 max-h-64 overflow-auto">
-              <p className="text-[11px] font-mono text-rose-600 break-words">{message}</p>
+              <p className="text-[11px] font-mono text-red-600 break-words">{message}</p>
               {stack && (
                 <pre className="text-[10px] font-mono text-slate-500 mt-2 whitespace-pre-wrap break-words">{stack.slice(0, 1500)}</pre>
               )}

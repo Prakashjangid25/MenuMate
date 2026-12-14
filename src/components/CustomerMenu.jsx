@@ -1,3 +1,4 @@
+import { imageFallback } from '../utils/imageFallback.js';
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { 
@@ -16,23 +17,27 @@ import {
   FiMessageSquare,
   FiCheck
 } from 'react-icons/fi';
-import { 
-  getRestaurant, 
-  getCategories, 
-  getProducts, 
-  getCoupons, 
-  createOrder,
-  getOrders,
-  getTables,
-  updateOrderPayment,
-  getRestaurantPaymentConfig
-} from '../dbService.js';
+import { loadMenu, getOrder, createOrder, updateOrderPayment } from '../lib/customerService.js';
+import QrImage from './QrImage.jsx';
 import { isPayuConfigured, startPayuRedirect, verifyPayuResponse, parsePayuReturn, getPayuEnv } from '../lib/payu.js';
+
+// Remap only the previous built-in presets. Keep custom restaurant branding.
+function menuHeaderColor(color) {
+  switch (color?.toLowerCase()) {
+    case '#10b981': return '#123b63';
+    case '#f43f5e': return '#09695f';
+    default: return color || '#123b63';
+  }
+}
 
 export default function CustomerMenu() {
   const [searchParams] = useSearchParams();
   const restId = searchParams.get('r') || '';
   const tableId = searchParams.get('t') || '';
+  return <TableMenu key={JSON.stringify([restId, tableId])} {...{ searchParams, restId, tableId }} />;
+}
+
+function TableMenu({ searchParams, restId, tableId }) {
   const [tableData, setTableData] = useState(null);
 
   const [restaurant, setRestaurant] = useState(null);
@@ -72,29 +77,44 @@ export default function CustomerMenu() {
   const [pendingUpiOrder, setPendingUpiOrder] = useState(null);
   const [upiTrx, setUpiTrx] = useState({ utr: '' });
 
-  // Persist last placed order id per restaurant+table (survives page refresh)
-  const lastOrderKey = () => `MenuMate_lastOrder_${restId}_${tableId}`;
-
-  // Restore active order after page refresh so the menu does not reopen
+  // Subscribe only to this table's current ticket, including on refresh.
+  const lastOrderKey = 'MenuMate_lastOrder_' + restId + '_' + tableId;
+  const [savedId, setSavedId] = useState(() => {
+    try { return localStorage.getItem(lastOrderKey); } catch { return null; }
+  });
+  const [restoring, setRestoring] = useState(Boolean(savedId));
+  const [trackingError, setTrackingError] = useState(false);
+  const trackingId = placedOrder?.id || savedId;
   useEffect(() => {
-    if (!restaurant) return;
-    const saved = localStorage.getItem(lastOrderKey());
-    if (!saved) return;
-    (async () => {
-      try {
-        const orders = await getOrders(restId);
-        const match = orders.find(o => o.id === saved);
-        if (match) {
-          setPlacedOrder(match);
-          setCart([]);
-          setShowCart(false);
+    if (!trackingId || !restId) return;
+    setTrackingError(false);
+    let cancelled = false;
+    let stop;
+    const failed = err => {
+      if (cancelled) return;
+      console.error('Live order tracking unavailable:', err);
+      setTrackingError(true);
+      setRestoring(false);
+    };
+    import('../lib/orderTracker.js').then(({ watchOrder }) => {
+      if (cancelled) return;
+      stop = watchOrder(restId, trackingId, order => {
+        if (cancelled) return;
+        setRestoring(false);
+        if (order === undefined) return;
+        setPlacedOrder(order);
+        if (!order) {
+          setSavedId(null);
+          try { localStorage.removeItem(lastOrderKey); } catch { /* optional storage */ }
         }
-      } catch (e) {
-        console.warn('[MenuMate] failed to restore order:', e);
-      }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restaurant, restId, tableId]);
+      }, failed);
+    }).catch(failed);
+    return () => { cancelled = true; stop?.(); };
+  }, [restId, trackingId, lastOrderKey]);
+
+  const rememberOrder = id => {
+    try { localStorage.setItem(lastOrderKey, id); } catch { /* optional storage */ }
+  };
 
   // Handle PayU redirect-back (?payu_return=1&txnid=...)
   useEffect(() => {
@@ -104,8 +124,7 @@ export default function CustomerMenu() {
 
     (async () => {
       try {
-        const orders = await getOrders(restId);
-        const order = orders.find(o => o.id === txnid);
+        const order = await getOrder(restId, txnid);
         if (!order) return; // not our order / already handled
 
         // Already finalized (e.g. page refresh after success)
@@ -166,82 +185,56 @@ export default function CustomerMenu() {
   const [selectedProduct, setSelectedProduct] = useState(null);
 
   useEffect(() => {
+    if (!restId) {
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
     async function loadRestaurantMenu() {
-      setLoading(true);
-      // Lightweight session cache (120s) so revisits/refresh are instant
-      const cacheKey = `MenuMate_menuCache_${restId}`;
-      let cached = null;
+      const cacheKey = 'MenuMate_menuCache_' + restId;
+      let cached;
       try {
-        const raw = sessionStorage.getItem(cacheKey);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && parsed.ts && Date.now() - parsed.ts < 120000 && parsed.data?.restaurant?.id === restId) {
-            cached = parsed.data;
-          }
+        const entry = JSON.parse(sessionStorage.getItem(cacheKey));
+        if (entry?.data?.restaurant?.id === restId && Date.now() - entry.ts < 120000) {
+          cached = entry.data;
         }
-      } catch (e) { /* cache read ignored */ }
-
-      if (cached) {
-        setRestaurant(cached.restaurant);
-        setCategories(cached.categories || []);
-        setProducts(cached.products || []);
-        setCoupons(cached.coupons || []);
-        setTableData((cached.tables || []).find(t => t.id === tableId) || null);
-        setLoading(false);
-        return;
-      }
+      } catch { /* A blocked or full storage area should never prevent a scan. */ }
 
       try {
-        const [r, cats, prods, cpns, tbls] = await Promise.all([
-          getRestaurant(restId),
-          getCategories(restId),
-          getProducts(restId),
-          getCoupons(restId),
-          getTables(restId),
-        ]);
+        const [r, cats, prods, cpns, table, cfg] = await loadMenu(restId, tableId, cached, payuEnabled);
+        if (cancelled || !r) return;
         setRestaurant(r);
-        if (r) {
-          setCategories(cats);
-          setProducts(prods);
-          setCoupons(cpns);
-          setTableData(tbls.find(t => t.id === tableId) || null);
-          try {
-            if (payuEnabled) {
-              const cfg = await getRestaurantPaymentConfig(restId);
-              if (cfg && cfg.merchantKey && cfg.salt) setRestPayu({ key: cfg.merchantKey, salt: cfg.salt, env: cfg.env || 'test' });
-            }
-          } catch (e) { /* optional config, ignore */ }
+        setCategories(cats);
+        setProducts(prods);
+        setCoupons(cpns);
+        setTableData(table);
+        if (cfg?.merchantKey && cfg.salt) {
+          setRestPayu({ key: cfg.merchantKey, salt: cfg.salt, env: cfg.env || 'test' });
+        }
+
+        if (!cached) {
           try {
             sessionStorage.setItem(cacheKey, JSON.stringify({
               ts: Date.now(),
-              data: { restaurant: r, categories: cats, products: prods, coupons: cpns, tables: tbls },
+              data: { restaurant: r, categories: cats, products: prods, coupons: cpns, tables: table ? [table] : [] }
             }));
-          } catch (e) { /* storage full ignored */ }
+          } catch { /* The menu still works without a cache. */ }
         }
-      } catch (e) {
-        console.error('Load menu failed:', e);
+      } catch (err) {
+        console.error('Load menu failed:', err);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
     loadRestaurantMenu();
-  }, [restId, tableId]);
+    return () => { cancelled = true; };
+  }, [restId, tableId, payuEnabled]);
 
-  // Live order status poll when order is placed
+  // Fetch the live tracker in parallel with the user's cart review. Checkout
+  // itself stays independent of this download on slow mobile networks.
   useEffect(() => {
-    let orderPollInterval;
-    if (placedOrder) {
-      const checkOrderStatus = async () => {
-        const activeOrders = await getOrders(restId);
-        const match = activeOrders.find(o => o.id === placedOrder.id);
-        if (match) {
-          setPlacedOrder(match);
-        }
-      };
-      orderPollInterval = setInterval(checkOrderStatus, 4000);
-    }
-    return () => clearInterval(orderPollInterval);
-  }, [placedOrder, restId]);
+    if (showCart) import('../lib/orderTracker.js').catch(() => {});
+  }, [showCart]);
 
   // Cart operations
   const addToCart = (product) => {
@@ -262,10 +255,8 @@ export default function CustomerMenu() {
     }
   };
 
-  const getProductQuantity = (productId) => {
-    const item = cart.find(it => it.id === productId);
-    return item ? item.quantity : 0;
-  };
+  const quantities = React.useMemo(() => new Map(cart.map(item => [item.id, item.quantity])), [cart]);
+  const getProductQuantity = id => quantities.get(id) || 0;
 
   const handleApplyPromo = (e) => {
     e.preventDefault();
@@ -350,6 +341,7 @@ export default function CustomerMenu() {
               paymentId: response && response.paymentId
             };
             await createOrder(restaurant.id, paidOrder);
+            rememberOrder(paidOrder.id);
             setPlacedOrder(paidOrder);
             setCart([]);
             setShowCart(false);
@@ -378,7 +370,7 @@ export default function CustomerMenu() {
           paymentStatus: 'pending',
           paymentMethod: 'UPI (PayU)'
         });
-        localStorage.setItem(lastOrderKey(), orderId);
+        rememberOrder(orderId);
 
         // 2. Redirect to PayU checkout
         const returnUrl = `${window.location.origin}/customer?r=${restaurant.id}&t=${tableId}&payu_return=1`;
@@ -415,7 +407,7 @@ export default function CustomerMenu() {
     try {
       const cashOrder = { ...orderRecord, paymentStatus: 'pending', paymentMethod: 'Cash' };
       await createOrder(restaurant.id, cashOrder);
-      localStorage.setItem(lastOrderKey(), cashOrder.id);
+      rememberOrder(cashOrder.id);
       setPlacedOrder(cashOrder);
       setCart([]);
       setShowCart(false);
@@ -477,7 +469,7 @@ export default function CustomerMenu() {
         updatedAt: new Date().toISOString(),
       };
       await updateOrderPayment(restaurant.id, orderId, paidOrder);
-      localStorage.setItem(lastOrderKey(), orderId);
+      rememberOrder(orderId);
       setPlacedOrder(paidOrder);
       setCart([]);
       setShowCart(false);
@@ -501,7 +493,7 @@ export default function CustomerMenu() {
         updatedAt: new Date().toISOString(),
       };
       await createOrder(restaurant.id, finalOrder);
-      localStorage.setItem(lastOrderKey(), finalOrder.id);
+      rememberOrder(finalOrder.id);
       setPlacedOrder(finalOrder);
       setCart([]);
       setShowCart(false);
@@ -517,7 +509,10 @@ export default function CustomerMenu() {
   };
 
   // Build UPI deep-link for a pending order (works without any PG)
-  const buildUpiLink = (order) => {
+  // Reuse one transaction URL for both the QR and the app button. Typing
+  // a UTR must not regenerate the QR code or change the transaction reference.
+  const upiLink = React.useMemo(() => {
+    const order = pendingUpiOrder;
     if (!order || !restaurant?.upiId) return '';
     const amount = Number(order.grandTotal).toFixed(2);
     const txnRef = `MN${Date.now()}${Math.floor(1000 + Math.random() * 9000)}`;
@@ -531,18 +526,18 @@ export default function CustomerMenu() {
       `&tn=${encodeURIComponent(note)}`,
       `&tr=${txnRef}`,
     ].join('');
-  };
+  }, [pendingUpiOrder, restaurant]);
 
   // Filter products by category and query search
-  const filteredProducts = products.filter(prod => {
+  const filteredProducts = React.useMemo(() => products.filter(prod => {
     if (!prod.isAvailable) return false;
     const matchesCategory = activeCategory === 'all' || prod.categoryId === activeCategory;
     const matchesSearch = prod.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
                           (prod.description || '').toLowerCase().includes(searchQuery.toLowerCase());
     return matchesCategory && matchesSearch;
-  });
+  }), [products, activeCategory, searchQuery]);
 
-  const popularProducts = products.filter(p => p.isPopular && p.isAvailable);
+  const popularProducts = React.useMemo(() => products.filter(p => p.isPopular && p.isAvailable), [products]);
 
   // Pricing calculations
   const cartSubtotal = cart.reduce((acc, curr) => acc + (curr.price * curr.quantity), 0);
@@ -557,11 +552,11 @@ export default function CustomerMenu() {
   const cartTax = (cartSubtotal - cartDiscount) * ((restaurant?.taxRate || 8) / 100);
   const cartGrandTotal = Math.max(0, cartSubtotal - cartDiscount + cartTax);
 
-  if (loading && !restaurant) {
+  if ((loading && !restaurant) || (restoring && !placedOrder && restId)) {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center p-4">
         <div className="text-center space-y-3">
-          <div className="w-10 h-10 border-4 border-fuchsia-500 border-t-transparent rounded-full animate-spin mx-auto" />
+          <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto" />
           <p className="text-sm font-semibold text-slate-500">Detecting Restaurant and Table...</p>
         </div>
       </div>
@@ -571,7 +566,7 @@ export default function CustomerMenu() {
   if (!restaurant) {
     return (
       <div className="min-h-screen bg-slate-50 p-6 flex flex-col items-center justify-center text-center">
-        <div className="p-4 bg-pink-50 rounded-full text-pink-500 text-3xl mb-4"><FiX /></div>
+        <div className="p-4 bg-red-50 rounded-full text-red-500 text-3xl mb-4"><FiX /></div>
         <h3 className="text-xl font-bold font-display text-slate-900 mb-2">Invalid MenuMate Scan</h3>
         <p className="text-slate-500 text-sm max-w-sm font-light mb-6">
           This QR code has expired or is not configured inside the MenuMate subscriber database. Please re-scan table code.
@@ -586,7 +581,7 @@ export default function CustomerMenu() {
   if (restaurant.status === 'suspended') {
     return (
       <div className="min-h-screen bg-slate-50 p-6 flex flex-col items-center justify-center text-center">
-        <div className="p-4 bg-pink-50 rounded-full text-pink-500 text-3xl mb-4"><FiX /></div>
+        <div className="p-4 bg-red-50 rounded-full text-red-500 text-3xl mb-4"><FiX /></div>
         <h3 className="text-xl font-bold font-display text-slate-900 mb-2">Service Temporarily Offline</h3>
         <p className="text-slate-500 text-sm max-w-sm font-light mb-6">
           This restaurant is temporarily offline. Please contact the staff or administrator for assistance.
@@ -602,8 +597,8 @@ export default function CustomerMenu() {
 
     const getStepStatusClass = (stepName) => {
       const idx = steps.indexOf(stepName);
-      if (idx < currentStepIndex) return 'bg-violet-500 text-white border-violet-500';
-      if (idx === currentStepIndex) return 'bg-fuchsia-500 text-slate-950 border-fuchsia-500 font-bold scale-110';
+      if (idx < currentStepIndex) return 'bg-teal-600 text-white border-teal-500';
+      if (idx === currentStepIndex) return 'bg-blue-600 text-white border-blue-500 font-bold scale-110';
       return 'bg-slate-100 text-slate-400 border-slate-200';
     };
 
@@ -616,15 +611,16 @@ export default function CustomerMenu() {
     const taxRateVal = placedOrder.taxRate || restaurant?.taxRate;
 
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col max-w-md mx-auto relative shadow-2xl overflow-hidden border-x">
+      <div className="customer-view min-h-screen bg-slate-50 flex flex-col max-w-md mx-auto relative shadow-2xl overflow-hidden border-x">
         {/* Tracker Header */}
         <div className="bg-slate-900 text-white p-6 space-y-3 relative shrink-0">
           <div className="flex justify-between items-center">
             <h2 className="text-xl font-extrabold font-display">Live Order Tracker</h2>
-            <span className="text-[10px] bg-fuchsia-500/10 text-fuchsia-400 font-mono font-bold px-2.5 py-0.5 rounded-full border border-fuchsia-500/20 uppercase">
+            <span className="text-[10px] bg-blue-500/10 text-blue-400 font-mono font-bold px-2.5 py-0.5 rounded-full border border-blue-500/20 uppercase">
               Table ID: {placedOrder.tableName || 'Seated Table'}
             </span>
           </div>
+          {trackingError && <p role="alert" className="text-xs text-amber-300">Live updates unavailable. Refresh to reconnect.</p>}
           <p className="text-slate-400 text-xs font-light leading-relaxed">
             Your culinary selection has been dispatched directly to the chef's counter! Watch the progress of your cooking live.
           </p>
@@ -680,7 +676,7 @@ export default function CustomerMenu() {
               </div>
 
               {discountVal > 0 && (
-                <div className="flex justify-between text-violet-600 font-semibold">
+                <div className="flex justify-between text-teal-600 font-semibold">
                   <span>Coupon {couponCodeVal ? `(${couponCodeVal})` : ''}</span>
                   <span className="font-mono font-bold">-₹{discountVal.toFixed(2)}</span>
                 </div>
@@ -702,7 +698,7 @@ export default function CustomerMenu() {
 
               <div className="border-t border-dashed pt-2 flex justify-between text-sm font-bold text-slate-900">
                 <span>Grand Total Paid</span>
-                <span className="font-mono font-extrabold text-fuchsia-600">₹{grandTotalVal.toFixed(2)}</span>
+                <span className="font-mono font-extrabold text-blue-600">₹{grandTotalVal.toFixed(2)}</span>
               </div>
             </div>
           </div>
@@ -713,7 +709,8 @@ export default function CustomerMenu() {
         <div className="p-4 bg-white border-t shrink-0 text-center">
           <button 
             onClick={() => {
-              localStorage.removeItem(lastOrderKey());
+              setSavedId(null);
+              try { localStorage.removeItem(lastOrderKey); } catch { /* optional storage */ }
               setPlacedOrder(null);
               setCart([]);
             }} 
@@ -728,19 +725,19 @@ export default function CustomerMenu() {
 
   // CUSTOMER MENU SCREEN
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col max-w-md mx-auto relative shadow-2xl overflow-hidden border-x pb-20">
+    <div className="customer-view min-h-screen bg-slate-50 flex flex-col max-w-md mx-auto relative shadow-2xl overflow-hidden border-x pb-20">
       
       {/* Dynamic Colored header background based on theme */}
       <header 
-        style={{ backgroundColor: restaurant.themeColor || '#10b981' }} 
+        style={{ backgroundColor: menuHeaderColor(restaurant.themeColor) }}
         className="text-white p-6 relative shrink-0"
       >
         <div className="flex gap-4 items-center">
           <img 
-            src={restaurant.logoUrl} 
+            fetchPriority="high" decoding="async" src={restaurant.logoUrl || undefined}
             alt={restaurant.name} 
             className="w-16 h-16 rounded-2xl object-cover border border-white/20 shadow-lg bg-slate-950"
-            onError={(e) => { e.target.src = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&q=80&w=400" }}
+            onError={imageFallback("https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&q=80&w=400")}
           />
           <div className="flex-1 min-w-0">
             <h1 className="text-2xl font-extrabold font-display leading-tight tracking-tight truncate">{restaurant.name}</h1>
@@ -759,12 +756,12 @@ export default function CustomerMenu() {
           className="fixed bottom-6 left-1/2 -translate-x-1/2 w-[90%] max-w-[360px] btn-primary py-3 px-5 rounded-2xl shadow-2xl flex justify-between items-center z-40 transition-all scale-105 backdrop-blur"
         >
           <div className="flex items-center gap-2.5">
-            <div className="w-6 h-6 rounded-lg bg-fuchsia-400 text-slate-950 font-bold text-xs flex items-center justify-center font-mono">
+            <div className="w-6 h-6 rounded-lg bg-white text-blue-800 font-bold text-xs flex items-center justify-center font-mono">
               {cart.reduce((acc, curr) => acc + curr.quantity, 0)}
             </div>
             <span className="text-sm uppercase tracking-wider">View Selection Cart</span>
           </div>
-          <span className="font-mono text-base font-extrabold text-fuchsia-400">₹{cartSubtotal.toFixed(2)}</span>
+          <span className="font-mono text-base font-extrabold text-white">₹{cartSubtotal.toFixed(2)}</span>
         </button>
       )}
 
@@ -779,7 +776,7 @@ export default function CustomerMenu() {
             placeholder="Search delicious culinary specialties..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-white border border-slate-200 rounded-2xl py-2.5 pl-11 pr-4 text-sm text-slate-800 focus:outline-none focus:border-fuchsia-500 shadow-sm"
+            className="w-full bg-white border border-slate-200 rounded-2xl py-2.5 pl-11 pr-4 text-sm text-slate-800 focus:outline-none focus:border-blue-500 shadow-sm"
           />
         </div>
 
@@ -824,19 +821,19 @@ export default function CustomerMenu() {
                   className="premium-card p-3 flex flex-col justify-between shrink-0 w-44 cursor-pointer"
                 >
                   <img 
-                    src={prod.imageUrl} 
+                    loading="lazy" decoding="async" src={prod.imageUrl || undefined}
                     alt={prod.name} 
                     className="w-full h-24 object-cover rounded-xl bg-slate-100" 
-                    onError={(e) => { e.target.src = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&q=80&w=400" }}
+                    onError={imageFallback("https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&q=80&w=400")}
                   />
                   <div className="space-y-1.5 pt-2 flex-1 flex flex-col justify-between">
                     <div>
                       <h4 className="font-bold text-slate-900 text-xs truncate">{prod.name}</h4>
-                      <p className="text-[10px] text-slate-400 font-mono font-bold">₹{Number(prod.price).toFixed(2)}</p>
+                      <p className="text-[10px] text-slate-600 font-mono font-bold">₹{Number(prod.price).toFixed(2)}</p>
                     </div>
 
                     <div className="pt-2 flex justify-between items-center">
-                      <span className="text-[9px] text-fuchsia-600 bg-fuchsia-50 px-1.5 py-0.5 rounded-full font-bold">Popular</span>
+                      <span className="text-[9px] text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded-full font-bold">Popular</span>
                       <button 
                         onClick={(e) => {
                           e.stopPropagation();
@@ -867,21 +864,21 @@ export default function CustomerMenu() {
                 <div 
                   key={prod.id}
                   onClick={() => setSelectedProduct(prod)}
-                  className="premium-card p-3 flex gap-4 items-center justify-between cursor-pointer relative"
+                  className="menu-product premium-card p-3 flex gap-4 items-center justify-between cursor-pointer relative"
                 >
                   <img 
-                    src={prod.imageUrl} 
+                    loading="lazy" decoding="async" src={prod.imageUrl || undefined}
                     alt={prod.name} 
                     className="w-16 h-16 rounded-xl object-cover bg-slate-50 shrink-0 border"
-                    onError={(e) => { e.target.src = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&q=80&w=400" }}
+                    onError={imageFallback("https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&q=80&w=400")}
                   />
 
                   <div className="flex-1 min-w-0 pr-1 space-y-1">
                     <div className="flex items-center gap-1.5">
                       <h4 className="font-bold text-slate-900 text-sm truncate leading-tight">{prod.name}</h4>
-                      {prod.isSpecial && <span className="bg-violet-500 text-white font-extrabold text-[8px] uppercase px-1 rounded">Chef</span>}
+                      {prod.isSpecial && <span className="bg-teal-600 text-white font-extrabold text-[8px] uppercase px-1 rounded">Chef</span>}
                     </div>
-                    <p className="text-xs text-slate-400 line-clamp-1 leading-normal font-light">{prod.description}</p>
+                    <p className="text-xs text-slate-500 line-clamp-1 leading-normal font-light">{prod.description}</p>
                     <p className="font-mono text-xs font-bold text-slate-800">₹{Number(prod.price).toFixed(2)}</p>
                   </div>
 
@@ -923,7 +920,7 @@ export default function CustomerMenu() {
                 src={selectedProduct.imageUrl} 
                 alt={selectedProduct.name} 
                 className="w-full h-full object-cover" 
-                onError={(e) => { e.target.src = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&q=80&w=400" }}
+                onError={imageFallback("https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&q=80&w=400")}
               />
               <button 
                 onClick={() => setSelectedProduct(null)} 
@@ -940,8 +937,8 @@ export default function CustomerMenu() {
                   <span className="font-mono text-base font-extrabold text-slate-900">₹{Number(selectedProduct.price).toFixed(2)}</span>
                 </div>
                 <div className="flex gap-2">
-                  {selectedProduct.isPopular && <span className="bg-fuchsia-400 text-slate-950 font-bold uppercase text-[9px] px-2 py-0.5 rounded">Popular selection</span>}
-                  {selectedProduct.isSpecial && <span className="bg-violet-500 text-white font-bold uppercase text-[9px] px-2 py-0.5 rounded">Chef's pick</span>}
+                  {selectedProduct.isPopular && <span className="bg-blue-100 text-blue-800 font-bold uppercase text-[9px] px-2 py-0.5 rounded">Popular selection</span>}
+                  {selectedProduct.isSpecial && <span className="bg-teal-600 text-white font-bold uppercase text-[9px] px-2 py-0.5 rounded">Chef's pick</span>}
                 </div>
               </div>
 
@@ -968,7 +965,7 @@ export default function CustomerMenu() {
             {/* Header */}
             <div className="px-5 py-4 border-b flex justify-between items-center bg-slate-900 text-white shrink-0">
               <div className="flex items-center gap-2">
-                <FiShoppingBag className="text-fuchsia-400" />
+                <FiShoppingBag className="text-blue-400" />
                 <h3 className="font-bold text-sm tracking-tight uppercase">Culinary Selection Cart</h3>
               </div>
               <button onClick={() => setShowCart(false)} className="text-slate-400 hover:text-white"><FiX className="text-xl" /></button>
@@ -1003,7 +1000,7 @@ export default function CustomerMenu() {
                   placeholder="e.g. No sesame oil, well done burger, extra napkins..."
                   value={specialInstructions}
                   onChange={(e) => setSpecialInstructions(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs focus:outline-none focus:border-fuchsia-500 text-slate-700"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs focus:outline-none focus:border-blue-500 text-slate-700"
                 />
               </div>
 
@@ -1022,9 +1019,9 @@ export default function CustomerMenu() {
                     Apply
                   </button>
                 </div>
-                {promoError && <p className="text-[10px] text-pink-500 font-semibold">{promoError}</p>}
+                {promoError && <p className="text-[10px] text-red-500 font-semibold">{promoError}</p>}
                 {activeCoupon && (
-                  <p className="text-[10px] text-violet-600 font-semibold flex items-center gap-1 animate-pulse">
+                  <p className="text-[10px] text-teal-600 font-semibold flex items-center gap-1 animate-pulse">
                     <FiCheck /> Promo code applied: {activeCoupon.discountType === 'percent' ? `${activeCoupon.discountValue}% off` : `₹${activeCoupon.discountValue} off`}!
                   </p>
                 )}
@@ -1037,7 +1034,7 @@ export default function CustomerMenu() {
                   <span className="font-mono text-slate-700 font-bold">₹{cartSubtotal.toFixed(2)}</span>
                 </div>
                 {cartDiscount > 0 && (
-                  <div className="flex justify-between text-violet-600">
+                  <div className="flex justify-between text-teal-600">
                     <span>Discount applied</span>
                     <span className="font-mono font-bold">-₹{cartDiscount.toFixed(2)}</span>
                   </div>
@@ -1048,7 +1045,7 @@ export default function CustomerMenu() {
                 </div>
                 <div className="flex justify-between text-sm font-bold text-slate-900 pt-1.5 border-t border-dashed">
                   <span>Grand Total</span>
-                  <span className="font-mono text-fuchsia-600 text-base font-extrabold">₹{cartGrandTotal.toFixed(2)}</span>
+                  <span className="font-mono text-blue-600 text-base font-extrabold">₹{cartGrandTotal.toFixed(2)}</span>
                 </div>
               </div>
 
@@ -1058,14 +1055,14 @@ export default function CustomerMenu() {
             <div className="p-4 bg-slate-50 border-t shrink-0">
               {/* Payment method selector */}
               <div className="mb-3 space-y-1.5">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Payment Method</p>
+                <p className="text-[11px] font-bold uppercase tracking-wide text-slate-600">Payment Method</p>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setPaymentMethod('cash')}
                     className={`py-2.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
                       paymentMethod === 'cash'
-                        ? 'border-fuchsia-500 bg-fuchsia-50 text-fuchsia-700'
+                        ? 'border-blue-500 bg-blue-50 text-blue-700'
                         : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
                     }`}
                   >
@@ -1141,20 +1138,19 @@ export default function CustomerMenu() {
             {restaurant.upiId ? (
               <>
                 <div className="flex flex-col items-center gap-3 mb-4">
-                  <img
-                    src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(buildUpiLink(pendingUpiOrder))}`}
+                  <QrImage value={upiLink}
                     alt="UPI QR"
                     className="w-48 h-48 rounded-2xl border border-slate-200 bg-white p-2"
                   />
                   <a
-                    href={buildUpiLink(pendingUpiOrder)}
+                    href={upiLink}
                     className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 px-4 py-2.5 rounded-xl transition-colors"
                   >
                     Open UPI App <FiArrowRight />
                   </a>
                 </div>
 
-                <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1">UPI Transaction ID / UTR (optional)</label>
+                <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-600 mb-1">UPI Transaction ID / UTR (optional)</label>
                 <input
                   value={upiTrx.utr}
                   onChange={(e) => setUpiTrx({ utr: e.target.value })}

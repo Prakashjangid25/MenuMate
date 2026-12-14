@@ -222,7 +222,7 @@ export default function ImageUploader({
             <button
               type="button"
               onClick={handleRemoveImage}
-              className="p-1.5 rounded-lg border border-pink-500/20 bg-pink-500/5 hover:bg-pink-500/10 text-pink-500 transition-all cursor-pointer hover:scale-105"
+              className="p-1.5 rounded-lg border border-red-500/20 bg-red-500/5 hover:bg-red-500/10 text-red-500 transition-all cursor-pointer hover:scale-105"
               title="Remove Image"
             >
               <X size={13} />
@@ -241,7 +241,7 @@ export default function ImageUploader({
               onClick={triggerFileInput}
               className={`border-2 border-dashed rounded-2xl p-5 text-center cursor-pointer transition-all flex flex-col items-center justify-center min-h-[120px] ${
                 dragActive
-                  ? 'border-fuchsia-500 bg-fuchsia-500/5'
+                  ? 'border-blue-500 bg-blue-500/5'
                   : isDark
                     ? 'border-slate-800 hover:border-slate-700 bg-slate-900/20 hover:bg-slate-900/40'
                     : 'border-slate-200 hover:border-slate-300 bg-slate-50 hover:bg-slate-100/50'
@@ -257,13 +257,13 @@ export default function ImageUploader({
               
               {isUploading ? (
                 <div className="w-full max-w-[200px] space-y-2">
-                  <Loader2 className="h-6 w-6 animate-spin text-fuchsia-500 mx-auto" />
+                  <Loader2 className="h-6 w-6 animate-spin text-blue-500 mx-auto" />
                   <p className={`text-xs font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
                     Uploading image... {progress}%
                   </p>
                   <div className="w-full h-1 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
                     <div 
-                      className="h-full bg-fuchsia-500 rounded-full transition-all duration-300"
+                      className="h-full bg-blue-500 rounded-full transition-all duration-300"
                       style={{ width: `${progress}%` }}
                     />
                   </div>
@@ -293,7 +293,7 @@ export default function ImageUploader({
                 value={value || ''}
                 onChange={(e) => onChange(e.target.value)}
                 placeholder="https://images.unsplash.com/..."
-                className={`w-full px-3.5 py-2 text-xs rounded-xl border focus:outline-none focus:border-fuchsia-500 transition-all ${
+                className={`w-full px-3.5 py-2 text-xs rounded-xl border focus:outline-none focus:border-blue-500 transition-all ${
                   isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
                 }`}
               />
@@ -306,7 +306,7 @@ export default function ImageUploader({
       )}
 
       {error && (
-        <div className="text-[11px] text-pink-500 flex items-center gap-1.5 bg-pink-500/5 border border-pink-500/10 px-3 py-2 rounded-xl">
+        <div className="text-[11px] text-red-500 flex items-center gap-1.5 bg-red-500/5 border border-red-500/10 px-3 py-2 rounded-xl">
           <AlertCircle size={13} className="flex-shrink-0" />
           <span>{error}</span>
         </div>

@@ -78,8 +78,8 @@ export default function SupportCenter() {
   return (
     <div className={`min-h-screen ${isDark ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-900'} font-sans pb-16 transition-colors duration-150`}>
       {/* Background glow effects */}
-      <div className={`absolute top-[-10%] left-[-10%] w-[50%] h-[50%] rounded-full ${isDark ? 'bg-pink-500/10' : 'bg-pink-500/5'} blur-[120px] pointer-events-none`} />
-      <div className={`absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] rounded-full ${isDark ? 'bg-fuchsia-500/10' : 'bg-fuchsia-500/5'} blur-[120px] pointer-events-none`} />
+      <div className={`absolute top-[-10%] left-[-10%] w-[50%] h-[50%] rounded-full ${isDark ? 'bg-teal-500/10' : 'bg-teal-500/5'} blur-[120px] pointer-events-none`} />
+      <div className={`absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] rounded-full ${isDark ? 'bg-blue-500/10' : 'bg-blue-500/5'} blur-[120px] pointer-events-none`} />
 
       {/* Main Header Nav */}
       <header className={`sticky top-0 z-30 backdrop-blur-md border-b ${isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white/80 border-slate-200'} px-6 py-4 transition-all`}>
@@ -97,8 +97,8 @@ export default function SupportCenter() {
           </button>
 
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-pink-500 animate-pulse" />
-            <span className="text-xs font-bold font-display uppercase tracking-widest text-pink-500">
+            <span className="w-2.5 h-2.5 rounded-full bg-teal-500 animate-pulse" />
+            <span className="text-xs font-bold font-display uppercase tracking-widest text-teal-500">
               Support Center
             </span>
           </div>
@@ -119,11 +119,11 @@ export default function SupportCenter() {
         {/* PREMIUM SUPPORT CARD (TOP) */}
         <div className={`p-8 md:p-12 rounded-3xl border relative overflow-hidden shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6 ${
           isDark 
-            ? 'bg-gradient-to-br from-slate-900 via-slate-900 to-pink-950/20 border-slate-800' 
-            : 'bg-gradient-to-br from-white via-white to-pink-50/30 border-slate-200'
+            ? 'bg-gradient-to-br from-slate-900 via-slate-900 to-teal-950/20 border-slate-800'
+            : 'bg-gradient-to-br from-white via-white to-teal-50/30 border-slate-200'
         }`}>
           <div className="space-y-3 text-center md:text-left">
-            <div className="inline-flex px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-widest bg-pink-500/10 text-pink-500 border border-pink-500/20">
+            <div className="inline-flex px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-widest bg-teal-500/10 text-teal-500 border border-teal-500/20">
               SaaS Assistant
             </div>
             <h1 className={`text-3xl md:text-5xl font-extrabold font-display tracking-tight leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
@@ -133,7 +133,7 @@ export default function SupportCenter() {
               Our support team is always ready to help you. Reach out through any channel below to connect with us immediately.
             </p>
           </div>
-          <div className="flex items-center justify-center w-20 h-20 md:w-28 md:h-28 rounded-2xl bg-pink-500/10 text-pink-500 border border-pink-500/20 shrink-0 shadow-lg">
+          <div className="flex items-center justify-center w-20 h-20 md:w-28 md:h-28 rounded-2xl bg-teal-500/10 text-teal-500 border border-teal-500/20 shrink-0 shadow-lg">
             <FiHelpCircle className="text-4xl md:text-6xl animate-pulse" style={{ animationDuration: '4s' }} />
           </div>
         </div>
@@ -148,12 +148,12 @@ export default function SupportCenter() {
             rel="noopener noreferrer"
             className={`group p-6 rounded-2xl border transition-all duration-300 shadow-lg flex flex-col justify-between hover:scale-[1.02] cursor-pointer ${
               isDark 
-                ? 'bg-slate-900/50 border-slate-800 hover:bg-slate-800/80 hover:border-violet-500/40' 
-                : 'bg-white border-slate-200 hover:bg-slate-50 hover:border-violet-500/40'
+                ? 'bg-slate-900/50 border-slate-800 hover:bg-slate-800/80 hover:border-teal-500/40'
+                : 'bg-white border-slate-200 hover:bg-slate-50 hover:border-teal-500/40'
             }`}
           >
             <div>
-              <div className="w-12 h-12 rounded-xl bg-violet-500/10 text-violet-500 border border-violet-500/20 flex items-center justify-center text-2xl mb-4 group-hover:scale-110 transition-transform">
+              <div className="w-12 h-12 rounded-xl bg-teal-500/10 text-teal-500 border border-teal-500/20 flex items-center justify-center text-2xl mb-4 group-hover:scale-110 transition-transform">
                 <FaWhatsapp />
               </div>
               <h3 className={`font-bold text-base mb-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>
@@ -163,7 +163,7 @@ export default function SupportCenter() {
                 Chat instantly with a live support representative.
               </p>
             </div>
-            <span className="text-xs font-bold text-violet-500 hover:underline">
+            <span className="text-xs font-bold text-teal-500 hover:underline">
               Send Message →
             </span>
           </a>
@@ -198,12 +198,12 @@ export default function SupportCenter() {
             href="mailto:Jangidp650@gmail.com"
             className={`group p-6 rounded-2xl border transition-all duration-300 shadow-lg flex flex-col justify-between hover:scale-[1.02] cursor-pointer ${
               isDark 
-                ? 'bg-slate-900/50 border-slate-800 hover:bg-slate-800/80 hover:border-pink-500/40' 
-                : 'bg-white border-slate-200 hover:bg-slate-50 hover:border-pink-500/40'
+                ? 'bg-slate-900/50 border-slate-800 hover:bg-slate-800/80 hover:border-teal-500/40'
+                : 'bg-white border-slate-200 hover:bg-slate-50 hover:border-teal-500/40'
             }`}
           >
             <div>
-              <div className="w-12 h-12 rounded-xl bg-pink-500/10 text-pink-500 border border-pink-500/20 flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform">
+              <div className="w-12 h-12 rounded-xl bg-teal-500/10 text-teal-500 border border-teal-500/20 flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform">
                 <FiMail />
               </div>
               <h3 className={`font-bold text-base mb-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>
@@ -213,7 +213,7 @@ export default function SupportCenter() {
                 Write to our team for custom requests and sales.
               </p>
             </div>
-            <span className="text-xs font-bold text-pink-500 hover:underline">
+            <span className="text-xs font-bold text-teal-500 hover:underline">
               Send Email →
             </span>
           </a>
@@ -226,11 +226,11 @@ export default function SupportCenter() {
                 : 'bg-white border-slate-200'
             }`}
           >
-            <span className="absolute top-3 right-3 bg-fuchsia-500/10 text-fuchsia-500 text-[9px] px-2 py-0.5 rounded-full font-bold border border-fuchsia-500/20 uppercase tracking-widest animate-pulse">
+            <span className="absolute top-3 right-3 bg-blue-500/10 text-blue-500 text-[9px] px-2 py-0.5 rounded-full font-bold border border-blue-500/20 uppercase tracking-widest animate-pulse">
               Coming Soon
             </span>
             <div>
-              <div className="w-12 h-12 rounded-xl bg-fuchsia-500/10 text-fuchsia-400 border border-fuchsia-500/20 flex items-center justify-center text-xl mb-4">
+              <div className="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20 flex items-center justify-center text-xl mb-4">
                 <FiBook />
               </div>
               <h3 className={`font-bold text-base mb-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>
@@ -252,21 +252,21 @@ export default function SupportCenter() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 divide-y md:divide-y-0 md:divide-x divide-slate-800/10 dark:divide-slate-700/30">
             {/* Status */}
             <div className="flex items-center gap-4 py-3 md:py-0">
-              <div className="w-10 h-10 rounded-xl bg-violet-500/10 text-violet-500 border border-violet-500/20 flex items-center justify-center text-xl shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-teal-500/10 text-teal-500 border border-teal-500/20 flex items-center justify-center text-xl shrink-0">
                 <FiActivity />
               </div>
               <div>
                 <span className={`text-[10px] uppercase tracking-wider font-extrabold ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Support Status</span>
                 <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="w-2 h-2 rounded-full bg-violet-500 animate-pulse" />
-                  <span className="text-sm font-bold text-violet-500 uppercase tracking-wider">Online</span>
+                  <span className="w-2 h-2 rounded-full bg-teal-500 animate-pulse" />
+                  <span className="text-sm font-bold text-teal-500 uppercase tracking-wider">Online</span>
                 </div>
               </div>
             </div>
 
             {/* Working Hours */}
             <div className="flex items-center gap-4 py-3 md:py-0 md:pl-6">
-              <div className="w-10 h-10 rounded-xl bg-fuchsia-500/10 text-fuchsia-500 border border-fuchsia-500/20 flex items-center justify-center text-xl shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-500 border border-blue-500/20 flex items-center justify-center text-xl shrink-0">
                 <FiClock />
               </div>
               <div>
@@ -279,12 +279,12 @@ export default function SupportCenter() {
 
             {/* Average Response Time */}
             <div className="flex items-center gap-4 py-3 md:py-0 md:pl-6">
-              <div className="w-10 h-10 rounded-xl bg-pink-500/10 text-pink-500 border border-pink-500/20 flex items-center justify-center text-xl shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-teal-500/10 text-teal-500 border border-teal-500/20 flex items-center justify-center text-xl shrink-0">
                 <FiClock />
               </div>
               <div>
                 <span className={`text-[10px] uppercase tracking-wider font-extrabold ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Avg Response Time</span>
-                <p className={`text-xs font-bold mt-0.5 text-pink-500`}>
+                <p className={`text-xs font-bold mt-0.5 text-teal-500`}>
                   Within 15 Minutes
                 </p>
               </div>
@@ -309,7 +309,7 @@ export default function SupportCenter() {
                   isDark ? 'bg-slate-900/30 border-slate-800/80' : 'bg-white border-slate-200'
                 }`}
               >
-                <div className="text-violet-500 shrink-0 mt-0.5 text-lg">
+                <div className="text-teal-500 shrink-0 mt-0.5 text-lg">
                   <FiCheckCircle />
                 </div>
                 <p className={`text-xs font-normal leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
@@ -347,7 +347,7 @@ export default function SupportCenter() {
                   >
                     <span className={isDark ? 'text-slate-200' : 'text-slate-800'}>{faq.question}</span>
                     <span className={`transition-transform duration-250 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                      {isOpen ? <FiChevronUp className="text-lg text-pink-500" /> : <FiChevronDown className="text-lg" />}
+                      {isOpen ? <FiChevronUp className="text-lg text-teal-500" /> : <FiChevronDown className="text-lg" />}
                     </span>
                   </button>
                   
@@ -375,8 +375,8 @@ export default function SupportCenter() {
           <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'} tracking-wide`}>
             Restaurant QR Ordering SaaS
           </p>
-          <div className="flex justify-center items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-pink-500">
-            <span className="w-1.5 h-1.5 rounded-full bg-pink-500" />
+          <div className="flex justify-center items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-teal-500">
+            <span className="w-1.5 h-1.5 rounded-full bg-teal-500" />
             <span>Version 1.0.0</span>
           </div>
           <div className="h-px bg-slate-800/10 dark:bg-slate-700/30 max-w-xs mx-auto my-3" />

@@ -53,8 +53,8 @@ function handleFirestoreError(error, operationType, path) {
 const renderChairs = (capacity, isOccupied) => {
   const chairBaseCls = `absolute w-3.5 h-3.5 rounded-md border transition-all duration-300 pointer-events-none ${
     isOccupied 
-      ? 'bg-pink-500/20 border-pink-500/60 shadow-[0_0_6px_rgba(244,63,94,0.3)] animate-pulse' 
-      : 'bg-violet-500/10 border-violet-500/40 shadow-[0_0_4px_rgba(16,185,129,0.15)]'
+      ? 'bg-amber-500/20 border-amber-500/60 shadow-[0_0_6px_rgba(217,119,6,0.3)] animate-pulse'
+      : 'bg-teal-500/10 border-teal-500/40 shadow-[0_0_4px_rgba(16,185,129,0.15)]'
   }`;
 
   let chairs = [];
@@ -485,7 +485,7 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
       : 'border-slate-200 hover:bg-slate-50 text-slate-600'
   }`;
   
-  const formInputCls = `w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-fuchsia-500 transition-colors ${
+  const formInputCls = `w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500 transition-colors ${
     isDark 
       ? 'bg-slate-950 border-slate-800 text-white placeholder:text-slate-600' 
       : 'bg-slate-50 border-slate-200 text-slate-800'
@@ -505,14 +505,14 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
         
         <div className="flex flex-wrap items-center gap-3">
           {statusMessage && (
-            <span className="text-xs font-semibold text-violet-500 bg-violet-500/10 px-3 py-1.5 rounded-lg animate-pulse">
+            <span className="text-xs font-semibold text-teal-500 bg-teal-500/10 px-3 py-1.5 rounded-lg animate-pulse">
               {statusMessage}
             </span>
           )}
           
           <button 
             onClick={() => setShowAddFloor(!showAddFloor)} 
-            className="px-4 py-2.5 bg-fuchsia-500 hover:bg-fuchsia-600 text-slate-950 font-bold rounded-xl text-sm transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
           >
             <FiPlus /> Add Floor
           </button>
@@ -532,7 +532,7 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
               onChange={(e) => setNewFloorName(e.target.value)} 
               className={formInputCls} 
             />
-            <button type="submit" className="px-4 bg-fuchsia-500 hover:bg-fuchsia-600 text-slate-950 font-bold rounded-xl text-sm transition-all shadow shrink-0">
+            <button type="submit" className="px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm transition-all shadow shrink-0">
               Create
             </button>
           </div>
@@ -553,12 +553,12 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
                         type="text" 
                         value={editingFloorName} 
                         onChange={(e) => setEditingFloorName(e.target.value)}
-                        className="border rounded-lg px-2 py-1 text-xs focus:outline-none focus:border-fuchsia-500 bg-slate-900 text-white w-28"
+                        className="border rounded-lg px-2 py-1 text-xs focus:outline-none focus:border-blue-500 bg-slate-900 text-white w-28"
                         required
                         autoFocus
                       />
-                      <button type="submit" className="p-1 bg-violet-500 text-white rounded hover:bg-violet-600"><FiCheck className="text-xs" /></button>
-                      <button type="button" onClick={() => setEditingFloorId(null)} className="p-1 bg-pink-500 text-white rounded hover:bg-pink-600"><FiX className="text-xs" /></button>
+                      <button type="submit" className="p-1 bg-teal-600 text-white rounded hover:bg-teal-700"><FiCheck className="text-xs" /></button>
+                      <button type="button" onClick={() => setEditingFloorId(null)} className="p-1 bg-red-600 text-white rounded hover:bg-red-700"><FiX className="text-xs" /></button>
                     </form>
                   ) : (
                     <div className="flex items-center">
@@ -566,7 +566,7 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
                         onClick={() => setActiveFloorId(fl.id)}
                         className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
                           isSelected 
-                            ? 'bg-fuchsia-500 text-slate-950 shadow' 
+                            ? 'bg-blue-600 text-white shadow'
                             : isDark ? 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200/50'
                         }`}
                       >
@@ -582,14 +582,14 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
                             setEditingFloorName(fl.name);
                           }} 
                           title="Rename floor"
-                          className={`p-1.5 rounded-lg text-xs hover:bg-fuchsia-500/10 hover:text-fuchsia-500 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}
+                          className={`p-1.5 rounded-lg text-xs hover:bg-blue-500/10 hover:text-blue-500 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}
                         >
                           <FiEdit2 />
                         </button>
                         <button 
                           onClick={() => handleDeleteFloor(fl.id, fl.name)} 
                           title="Delete floor"
-                          className="p-1.5 rounded-lg text-xs text-pink-500 hover:bg-pink-500/10"
+                          className="p-1.5 rounded-lg text-xs text-red-500 hover:bg-red-500/10"
                         >
                           <FiTrash2 />
                         </button>
@@ -605,7 +605,7 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
           {activeFloorId && (
             <button 
               onClick={() => setShowAddTable(!showAddTable)}
-              className="px-3 py-1.5 border border-dashed rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all hover:border-fuchsia-500 hover:text-fuchsia-500 cursor-pointer text-slate-400 border-slate-700"
+              className="px-3 py-1.5 border border-dashed rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all hover:border-blue-500 hover:text-blue-500 cursor-pointer text-slate-400 border-slate-700"
             >
               <FiPlus /> Place Table on Map
             </button>
@@ -618,7 +618,7 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
         <form onSubmit={handleAddTableToFloor} className={`p-6 rounded-2xl border max-w-lg animate-fade-in space-y-4 ${cardBg}`}>
           <div className="flex justify-between items-center">
             <h3 className={`font-bold text-base ${isDark ? 'text-white' : 'text-slate-900'}`}>Place Physical Table on Map</h3>
-            <button type="button" onClick={() => setShowAddTable(false)} className="text-slate-400 hover:text-pink-500"><FiX /></button>
+            <button type="button" onClick={() => setShowAddTable(false)} className="text-slate-400 hover:text-red-500"><FiX /></button>
           </div>
           
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -636,7 +636,7 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
                 ))}
               </select>
               {availablePhysicalTables.length === 0 && (
-                <p className="text-[10px] text-pink-400 mt-1 flex items-center gap-1"><FiAlertTriangle /> All QR tables have already been placed!</p>
+                <p className="text-[10px] text-red-400 mt-1 flex items-center gap-1"><FiAlertTriangle /> All QR tables have already been placed!</p>
               )}
             </div>
             
@@ -659,7 +659,7 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
 
           <div className="flex gap-2 justify-end pt-2">
             <button type="button" onClick={() => setShowAddTable(false)} className={`px-4 py-2 rounded-xl text-xs font-semibold ${isDark ? 'bg-slate-800 text-slate-400' : 'bg-slate-100 text-slate-500'}`}>Cancel</button>
-            <button type="submit" disabled={!selectedPhysicalTableId} className="px-4 py-2 bg-fuchsia-500 hover:bg-fuchsia-600 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl text-xs font-bold text-slate-950 shadow">Place Table</button>
+            <button type="submit" disabled={!selectedPhysicalTableId} className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl text-xs font-bold text-white shadow">Place Table</button>
           </div>
         </form>
       )}
@@ -700,8 +700,8 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
                   key={tbl.id}
                   className={`absolute group touch-none cursor-grab -translate-x-1/2 -translate-y-1/2 w-44 h-32 rounded-[32px] border transition-all duration-300 select-none ${
                     isDragging 
-                      ? 'cursor-grabbing border-fuchsia-500 shadow-[0_25px_40px_-8px_rgba(0,0,0,0.9)] scale-105 ring-4 ring-fuchsia-500/20 z-40' 
-                      : `border-[#8a6640] bg-gradient-to-br from-[#2c1d11] via-[#3d2a19] to-[#1f130a] shadow-[0_12px_24px_-4px_rgba(0,0,0,0.6),inset_0_2px_4px_rgba(255,255,255,0.1),0_0_15px_rgba(138,102,64,0.15)] z-10 hover:shadow-[0_20px_35px_-8px_rgba(0,0,0,0.8),inset_0_2px_4px_rgba(255,255,255,0.15),0_0_20px_rgba(245,158,11,0.25)] hover:border-fuchsia-500/80 hover:scale-[1.04] hover:z-20`
+                      ? 'cursor-grabbing border-blue-500 shadow-[0_25px_40px_-8px_rgba(0,0,0,0.9)] scale-105 ring-4 ring-blue-500/20 z-40'
+                      : `border-[#417dab] bg-gradient-to-br from-[#092840] via-[#173955] to-[#081c32] shadow-[0_12px_24px_-4px_rgba(0,0,0,0.6),inset_0_2px_4px_rgba(255,255,255,0.1),0_0_15px_rgba(39,126,200,0.15)] z-10 hover:shadow-[0_20px_35px_-8px_rgba(0,0,0,0.8),inset_0_2px_4px_rgba(255,255,255,0.15),0_0_20px_rgba(39,126,200,0.25)] hover:border-blue-500/80 hover:scale-[1.04] hover:z-20`
                   }`}
                   style={{ 
                     left: `${tbl.x}%`, 
@@ -712,12 +712,12 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
                   {/* Render architectural chairs absolute-positioned around the card */}
                   {renderChairs(tbl.capacity, isOccupied)}
 
-                  {/* Golden brass concentric inner rings representing luxurious dining plate set */}
-                  <div className="absolute inset-2 border border-[#8a6640]/30 rounded-[26px] pointer-events-none" />
-                  <div className="absolute inset-5 border border-dashed border-[#8a6640]/15 rounded-[20px] pointer-events-none flex items-center justify-center" />
+                  {/* Inset table rings */}
+                  <div className="absolute inset-2 border border-[#417dab]/30 rounded-[26px] pointer-events-none" />
+                  <div className="absolute inset-5 border border-dashed border-[#417dab]/15 rounded-[20px] pointer-events-none flex items-center justify-center" />
 
                   {/* Handle indicator / dragging status */}
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded-full bg-slate-900 text-[8px] font-mono font-bold tracking-widest pointer-events-none select-none uppercase text-fuchsia-500/80 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded-full bg-slate-900 text-[8px] font-mono font-bold tracking-widest pointer-events-none select-none uppercase text-blue-500/80 opacity-0 group-hover:opacity-100 transition-opacity">
                     {isDragging ? 'DRAGGING' : 'HOLD TO DRAG'}
                   </div>
 
@@ -730,7 +730,7 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
                         setEditingCapacity(tbl.capacity);
                       }}
                       title="Edit seating capacity"
-                      className="p-1 rounded bg-slate-950/80 text-fuchsia-400 hover:text-white hover:bg-fuchsia-500/30 transition-all cursor-pointer"
+                      className="p-1 rounded bg-slate-950/80 text-blue-400 hover:text-white hover:bg-blue-500/30 transition-all cursor-pointer"
                     >
                       <FiEdit2 className="text-[10px]" />
                     </button>
@@ -740,7 +740,7 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
                         handleRemoveTableFromFloor(tbl.id, tbl.tableName);
                       }}
                       title="Remove from layout"
-                      className="p-1 rounded bg-slate-950/80 text-pink-400 hover:text-white hover:bg-pink-500/30 transition-all cursor-pointer"
+                      className="p-1 rounded bg-slate-950/80 text-red-400 hover:text-white hover:bg-red-500/30 transition-all cursor-pointer"
                     >
                       <FiTrash2 className="text-[10px]" />
                     </button>
@@ -748,18 +748,18 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
 
                   {/* Table Capacity Inline Editor */}
                   {editingTableId === tbl.id && (
-                    <div onPointerDown={(e) => e.stopPropagation()} className="absolute inset-0 bg-slate-950/95 rounded-[32px] flex flex-col justify-center items-center p-3 gap-2 z-50 animate-fade-in text-white text-xs border border-fuchsia-500/25">
-                      <span className="font-bold text-fuchsia-400 text-[11px] uppercase tracking-wider">Set Capacity</span>
+                    <div onPointerDown={(e) => e.stopPropagation()} className="absolute inset-0 bg-slate-950/95 rounded-[32px] flex flex-col justify-center items-center p-3 gap-2 z-50 animate-fade-in text-white text-xs border border-blue-500/25">
+                      <span className="font-bold text-blue-400 text-[11px] uppercase tracking-wider">Set Capacity</span>
                       <select 
                         value={editingCapacity} 
                         onChange={(e) => setEditingCapacity(Number(e.target.value))}
-                        className="bg-slate-900 border border-slate-800 rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:ring-1 focus:ring-fuchsia-500"
+                        className="bg-slate-900 border border-slate-800 rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
                       >
                         {[2, 4, 6, 8, 10, 12].map(n => <option key={n} value={n}>{n} Seater</option>)}
                       </select>
                       <div className="flex gap-2">
-                        <button onClick={handleUpdateTableCapacity} className="p-1 bg-violet-500 text-slate-950 rounded font-bold hover:bg-violet-600 cursor-pointer"><FiCheck className="text-xs" /></button>
-                        <button onClick={() => setEditingTableId(null)} className="p-1 bg-pink-500 text-white rounded font-bold hover:bg-pink-600 cursor-pointer"><FiX className="text-xs" /></button>
+                        <button onClick={handleUpdateTableCapacity} className="p-1 bg-teal-600 text-white rounded font-bold hover:bg-teal-700 cursor-pointer"><FiCheck className="text-xs" /></button>
+                        <button onClick={() => setEditingTableId(null)} className="p-1 bg-red-600 text-white rounded font-bold hover:bg-red-700 cursor-pointer"><FiX className="text-xs" /></button>
                       </div>
                     </div>
                   )}
@@ -770,24 +770,24 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
                       {/* Table Number and Capacity */}
                       <div className="flex justify-between items-start">
                         <div className="flex flex-col">
-                          <span className="text-[9px] text-fuchsia-500/80 font-mono uppercase tracking-wider font-bold">Table</span>
-                          <h4 className="text-sm font-extrabold text-fuchsia-100 tracking-tight font-display">{tbl.tableName}</h4>
+                          <span className="text-[9px] text-blue-500/80 font-mono uppercase tracking-wider font-bold">Table</span>
+                          <h4 className="text-sm font-extrabold text-blue-100 tracking-tight font-display">{tbl.tableName}</h4>
                         </div>
-                        <span className="text-[9px] font-bold uppercase font-mono text-fuchsia-400 bg-fuchsia-500/10 px-1.5 py-0.5 rounded-md border border-fuchsia-500/20 flex items-center gap-1 shrink-0">
+                        <span className="text-[9px] font-bold uppercase font-mono text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded-md border border-blue-500/20 flex items-center gap-1 shrink-0">
                           <FiUsers className="text-[10px]" /> {tbl.capacity} Pax
                         </span>
                       </div>
 
                       {/* QR Name */}
                       <div className="my-1">
-                        <span className="text-[8px] text-fuchsia-500/40 uppercase tracking-widest block font-mono">QR Assigned</span>
+                        <span className="text-[8px] text-blue-500/40 uppercase tracking-widest block font-mono">QR Assigned</span>
                         <span className="text-[11px] font-semibold text-slate-300 truncate block max-w-[110px]">{tbl.tableName} QR</span>
                       </div>
 
                       {/* Available Status */}
                       <div className="flex items-center justify-between">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-violet-500/15 text-violet-400 border border-violet-500/20 uppercase tracking-wider">
-                          <span className="h-1 w-1 rounded-full bg-violet-400 animate-pulse" />
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-teal-500/15 text-teal-400 border border-teal-500/20 uppercase tracking-wider">
+                          <span className="h-1 w-1 rounded-full bg-teal-400 animate-pulse" />
                           Available
                         </span>
                       </div>
@@ -800,23 +800,23 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
                       {/* Table Number and Capacity */}
                       <div className="flex justify-between items-start">
                         <div className="flex flex-col">
-                          <span className="text-[9px] text-fuchsia-500/80 font-mono uppercase tracking-wider font-bold">Table</span>
-                          <h4 className="text-sm font-extrabold text-fuchsia-100 tracking-tight font-display">{tbl.tableName}</h4>
+                          <span className="text-[9px] text-blue-500/80 font-mono uppercase tracking-wider font-bold">Table</span>
+                          <h4 className="text-sm font-extrabold text-blue-100 tracking-tight font-display">{tbl.tableName}</h4>
                         </div>
-                        <span className="text-[9px] font-bold uppercase font-mono text-pink-400 bg-pink-500/10 px-1.5 py-0.5 rounded-md border border-pink-500/20 flex items-center gap-1 shrink-0">
+                        <span className="text-[9px] font-bold uppercase font-mono text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded-md border border-amber-500/20 flex items-center gap-1 shrink-0">
                           <FiUsers className="text-[10px]" /> {tbl.capacity} Pax
                         </span>
                       </div>
 
                       {/* Current Bill */}
-                      <div className="my-1 flex justify-between items-center bg-black/40 px-2 py-1 rounded-xl border border-fuchsia-500/5">
+                      <div className="my-1 flex justify-between items-center bg-black/40 px-2 py-1 rounded-xl border border-blue-500/5">
                         <div className="flex flex-col">
-                          <span className="text-[7px] text-fuchsia-500/60 uppercase tracking-widest font-mono">Bill</span>
-                          <span className="text-xs font-mono font-black text-fuchsia-400">
+                          <span className="text-[7px] text-blue-500/60 uppercase tracking-widest font-mono">Bill</span>
+                          <span className="text-xs font-mono font-black text-blue-400">
                             ₹{metrics.currentBill.toLocaleString()}
                           </span>
                         </div>
-                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[8px] font-extrabold bg-pink-500/15 text-pink-400 border border-pink-500/20 uppercase tracking-wider">
+                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[8px] font-extrabold bg-amber-500/15 text-amber-400 border border-amber-500/20 uppercase tracking-wider">
                           Occupied
                         </span>
                       </div>
@@ -828,7 +828,7 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
                           e.stopPropagation();
                           handleMarkAvailable(tbl.id);
                         }}
-                        className="w-full py-1 bg-violet-500 hover:bg-violet-600 text-slate-950 font-bold rounded-xl text-[10px] flex items-center justify-center gap-1 transition-all shadow-md cursor-pointer border border-violet-400/20"
+                        className="w-full py-1 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-xl text-[10px] flex items-center justify-center gap-1 transition-all shadow-md cursor-pointer border border-teal-400/20"
                       >
                         <FiCheck className="stroke-[3px] text-[10px]" /> Mark Available
                       </button>
@@ -852,14 +852,14 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
         </div>
       ) : (
         <div className={`p-10 rounded-2xl border text-center border-dashed ${isDark ? 'border-slate-800' : 'border-slate-300'}`}>
-          <FiMap className="text-5xl mx-auto text-fuchsia-500 mb-4 animate-bounce" />
+          <FiMap className="text-5xl mx-auto text-blue-500 mb-4 animate-bounce" />
           <h2 className={`text-lg font-bold mb-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>Create Your First Floor</h2>
           <p className="text-sm text-slate-500 max-w-md mx-auto mb-6">
             Get started by adding floors (e.g., Ground Floor, Rooftop Lounge) to map out your physical restaurant layouts dynamically.
           </p>
           <button 
             onClick={() => setShowAddFloor(true)} 
-            className="px-5 py-2.5 bg-fuchsia-500 hover:bg-fuchsia-600 text-slate-950 font-bold rounded-xl text-sm transition-all shadow-md inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm transition-all shadow-md inline-flex items-center gap-1.5 cursor-pointer"
           >
             <FiPlus /> New Floor
           </button>
@@ -891,7 +891,7 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
                 </div>
                 <button 
                   onClick={() => setSelectedTableForPopup(null)}
-                  className={`p-2 rounded-xl transition-all cursor-pointer hover:text-pink-500 ${isDark ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-slate-100 text-slate-500'}`}
+                  className={`p-2 rounded-xl transition-all cursor-pointer hover:text-red-500 ${isDark ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-slate-100 text-slate-500'}`}
                 >
                   <FiX className="text-lg" />
                 </button>
@@ -915,8 +915,8 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
                   <div className={`p-4 rounded-2xl border ${isDark ? 'bg-slate-950/40 border-slate-800' : 'bg-slate-50/50 border-slate-200'}`}>
                     <span className="text-[10px] uppercase font-mono tracking-wider text-slate-400 block mb-1">Status</span>
                     <div className="flex items-center gap-1.5 mt-1">
-                      <span className={`h-2.5 w-2.5 rounded-full ${isOccupied ? 'bg-pink-500 animate-pulse' : 'bg-violet-500'}`} />
-                      <span className={`text-sm font-black ${isOccupied ? 'text-pink-500' : 'text-violet-500'}`}>
+                      <span className={`h-2.5 w-2.5 rounded-full ${isOccupied ? 'bg-amber-500 animate-pulse' : 'bg-teal-500'}`} />
+                      <span className={`text-sm font-black ${isOccupied ? 'text-amber-500' : 'text-teal-500'}`}>
                         {isOccupied ? 'Occupied' : 'Available'}
                       </span>
                     </div>
@@ -926,10 +926,10 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
 
                 {/* Current Bill - Only if Occupied */}
                 {isOccupied && (
-                  <div className={`p-5 rounded-2xl border flex items-center justify-between ${isDark ? 'bg-fuchsia-500/5 border-fuchsia-500/20' : 'bg-fuchsia-50/60 border-fuchsia-200'}`}>
+                  <div className={`p-5 rounded-2xl border flex items-center justify-between ${isDark ? 'bg-blue-500/5 border-blue-500/20' : 'bg-blue-50/60 border-blue-200'}`}>
                     <div className="space-y-0.5">
-                      <span className="text-[10px] uppercase font-mono tracking-wider text-fuchsia-600 font-bold block">Current Bill</span>
-                      <span className={`text-2xl font-mono font-black ${isDark ? 'text-fuchsia-400' : 'text-fuchsia-600'}`}>
+                      <span className="text-[10px] uppercase font-mono tracking-wider text-blue-600 font-bold block">Current Bill</span>
+                      <span className={`text-2xl font-mono font-black ${isDark ? 'text-blue-400' : 'text-blue-600'}`}>
                         ₹{metrics.currentBill.toLocaleString()}
                       </span>
                     </div>
@@ -951,12 +951,12 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
                         return (
                           <div key={order.id} className="p-4 space-y-2 text-left">
                             <div className="flex justify-between items-center text-xs">
-                              <span className="font-mono font-bold text-fuchsia-500">{order.id}</span>
+                              <span className="font-mono font-bold text-blue-500">{order.id}</span>
                               <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
                                 order.status === 'completed' 
-                                  ? 'bg-violet-500/10 text-violet-400 border border-violet-500/20'
+                                  ? 'bg-teal-500/10 text-teal-400 border border-teal-500/20'
                                   : isActive
-                                    ? 'bg-fuchsia-500/10 text-fuchsia-400 border border-fuchsia-500/20 animate-pulse'
+                                    ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20 animate-pulse'
                                     : 'bg-slate-500/10 text-slate-400 border border-slate-500/20'
                               }`}>
                                 {order.status}
@@ -976,7 +976,7 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
                             {/* Grand Total */}
                             <div className="flex justify-between items-center pt-1.5 border-t border-dashed border-slate-200/5 text-xs font-semibold">
                               <span className="text-slate-400">Grand Total</span>
-                              <span className="font-mono text-fuchsia-500 font-bold">₹{order.grandTotal || 0}</span>
+                              <span className="font-mono text-blue-500 font-bold">₹{order.grandTotal || 0}</span>
                             </div>
                           </div>
                         );
@@ -1024,7 +1024,7 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
                       setIsBillModalOpen(true);
                       setSelectedTableForPopup(null);
                     }}
-                    className="w-full py-3 bg-fuchsia-500 hover:bg-fuchsia-600 text-slate-950 font-extrabold rounded-2xl flex items-center justify-center gap-2 transition-all shadow-lg shadow-fuchsia-500/10 hover:shadow-xl hover:scale-[1.01] cursor-pointer mb-2.5"
+                    className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-extrabold rounded-2xl flex items-center justify-center gap-2 transition-all shadow-lg shadow-blue-500/10 hover:shadow-xl hover:scale-[1.01] cursor-pointer mb-2.5"
                   >
                     <FiDollarSign className="stroke-[3px] text-lg" /> Generate Bill
                   </button>
@@ -1037,7 +1037,7 @@ export default function FloorMapManager({ restaurantId, physicalTables, orders, 
                       await handleMarkAvailable(tbl.id);
                       setSelectedTableForPopup(null);
                     }}
-                    className="w-full py-3 bg-violet-500 hover:bg-violet-600 text-slate-950 font-extrabold rounded-2xl flex items-center justify-center gap-2 transition-all shadow-lg shadow-violet-500/10 hover:shadow-xl hover:scale-[1.01] cursor-pointer"
+                    className="w-full py-3 bg-teal-600 hover:bg-teal-700 text-white font-extrabold rounded-2xl flex items-center justify-center gap-2 transition-all shadow-lg shadow-teal-500/10 hover:shadow-xl hover:scale-[1.01] cursor-pointer"
                   >
                     <FiCheck className="stroke-[3px] text-lg" /> Mark Table as Available
                   </button>

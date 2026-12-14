@@ -6,6 +6,16 @@ import {defineConfig} from 'vite';
 export default defineConfig(() => {
   return {
     plugins: [react(), tailwindcss()],
+    build: {
+      rollupOptions: {
+        output: {
+          // Cache Firestore's transport independently from changes to the app.
+          manualChunks(id) {
+            if (id.includes('/@firebase/webchannel-wrapper/dist/webchannel-blob/')) return 'firestore-transport';
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

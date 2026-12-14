@@ -1,34 +1,22 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase.js';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [userRole, setUserRole] = useState(null);
-  const [userRestaurantId, setUserRestaurantId] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [initialLoading, setInitialLoading] = useState(true);
-
-  // Restore session from localStorage on mount
-  useEffect(() => {
-    const savedSession = localStorage.getItem('MenuMate_session');
-    if (savedSession) {
-      try {
-        const session = JSON.parse(savedSession);
-        if (session && session.user) {
-          setUser(session.user);
-          setUserRole(session.role);
-          setUserRestaurantId(session.restaurantId);
-        }
-      } catch (error) {
-        console.error('Error restoring MenuMate session:', error);
-        localStorage.removeItem('MenuMate_session');
-      }
+  const [saved] = useState(() => {
+    try {
+      const session = JSON.parse(localStorage.getItem('MenuMate_session'));
+      return session?.user ? session : null;
+    } catch {
+      return null;
     }
-    setInitialLoading(false);
-  }, []);
+  });
+  const [user, setUser] = useState(saved?.user ?? null);
+  const [userRole, setUserRole] = useState(saved?.role ?? null);
+  const [userRestaurantId, setUserRestaurantId] = useState(saved?.restaurantId ?? null);
+  const [loading, setLoading] = useState(false);
 
   // Sign In using Firestore-based custom credentials store
   const signInWithEmail = async (email, password) => {
@@ -159,14 +147,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider value={value}>
-      {initialLoading ? (
-        <div className="min-h-screen bg-slate-950 text-white font-sans flex items-center justify-center p-4">
-          <div className="text-center space-y-4">
-            <div className="w-12 h-12 border-4 border-violet-500 border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-sm font-medium text-slate-400 uppercase tracking-wider">Loading MenuMate Sessions...</p>
-          </div>
-        </div>
-      ) : children}
+      {children}
     </AuthContext.Provider>
   );
 }

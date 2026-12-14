@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useLayoutEffect } from 'react';
 
 const ThemeContext = createContext(null);
 
@@ -14,7 +14,7 @@ export function ThemeProvider({ children }) {
     return 'light';
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     // Apply theme to root element
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('MenuMate_theme', theme);

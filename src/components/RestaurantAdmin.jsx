@@ -1,6 +1,7 @@
+import QrImage from './QrImage.jsx';
+import { imageFallback } from '../utils/imageFallback.js';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { jsPDF } from 'jspdf';
 import {
   FiHome,
   FiFolder,
@@ -31,13 +32,9 @@ import {
   FiDollarSign,
   FiArrowRight
 } from 'react-icons/fi';
-import FloorMapManager from './FloorMapManager.jsx';
-import BillingSystem from './BillingSystem.jsx';
 import { db } from '../firebase.js';
 import { collection, query, orderBy, onSnapshot, doc, setDoc, deleteDoc, updateDoc, getDoc } from 'firebase/firestore';
-import QRPrintSystem from './QRPrintSystem.jsx';
 import ImageUploader from './ImageUploader.jsx';
-import MenuImporter from './MenuImporter.jsx';
 import { executePrint } from '../utils/printSystem.js';
 import {
   getRestaurants,
@@ -58,11 +55,45 @@ import {
   updateOrderStatus,
   updateRestaurant,
   getRestaurantPaymentConfig,
-  updateRestaurantPaymentConfig,
-  mergeOrdersWithLocal
+  updateRestaurantPaymentConfig
 } from '../dbService.js';
-import { useAuth } from './AuthProvider.jsx';
+import { AuthProvider, useAuth } from './AuthProvider.jsx';
 import { useTheme } from '../contexts/ThemeContext.jsx';
+
+const BillingSystem = React.lazy(() => import('./BillingSystem.jsx'));
+const FloorMapManager = React.lazy(() => import('./FloorMapManager.jsx'));
+const MenuImporter = React.lazy(() => import('./MenuImporter.jsx'));
+const QRPrintSystem = React.lazy(() => import('./QRPrintSystem.jsx'));
+
+function PanelLoading() {
+  return <div role="status" className="p-6 text-center text-sm themed-muted">Loading…</div>;
+}
+
+function OrderNotice({ order, dismiss }) {
+  useEffect(() => {
+    const timer = setTimeout(() => dismiss(order.id), 4500);
+    return () => clearTimeout(timer);
+  }, [order.id, dismiss]);
+
+  return (
+    <div className="w-full p-4 bg-teal-700 text-white rounded-2xl shadow-xl flex items-start gap-3 select-none animate-slide-in-right">
+      <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center font-bold text-lg text-white shrink-0">
+        🔔
+      </div>
+      <div className="flex-1">
+        <h4 className="font-extrabold text-sm tracking-tight">New Order Received</h4>
+        <p className="text-xs font-semibold opacity-90 mt-0.5">Table No: {order.tableName || 'Table'}</p>
+        <p className="text-[10px] font-mono opacity-80 mt-1">Order #{order.id}</p>
+      </div>
+      <button
+        aria-label="Dismiss order notification" onClick={() => dismiss(order.id)}
+        className="p-1 rounded-lg hover:bg-white/10 active:bg-white/20 text-white transition-colors cursor-pointer"
+      >
+        <FiX className="text-base" />
+      </button>
+    </div>
+  );
+}
 
 // Theme toggle button
 function ThemeToggle() {
@@ -74,7 +105,11 @@ function ThemeToggle() {
   );
 }
 
-export default function RestaurantAdmin() {
+export default function RestaurantAdminRoute() {
+  return <AuthProvider><RestaurantAdmin /></AuthProvider>;
+}
+
+function RestaurantAdmin() {
   const navigate = useNavigate();
   const { user, userRole, userRestaurantId, signInWithEmail, logOut, loading: authLoading } = useAuth();
   const { theme } = useTheme();
@@ -190,9 +225,10 @@ export default function RestaurantAdmin() {
     }, currentRest, layout);
   };
 
-  const handleDownloadPDFFromModal = (billData) => {
+  const handleDownloadPDFFromModal = async (billData) => {
     if (!billData) return;
     try {
+      const { jsPDF } = await import('jspdf');
       const doc = new jsPDF({ unit: 'mm', format: 'a4' });
       doc.setFont('helvetica', 'normal');
 
@@ -402,6 +438,21 @@ export default function RestaurantAdmin() {
   const [showAddTable, setShowAddTable] = useState(false);
   const [newTableName, setNewTableName] = useState('');
 
+  // The whole sheet, including tables below the viewport, must be ready.
+  const printTableSheet = async () => {
+    const images = [...document.querySelectorAll('img[alt="QR Code"]')];
+    if (images.some(image => !image.getAttribute('src'))) {
+      showToast('QR codes are still loading. Please try again in a moment.');
+      return;
+    }
+    try {
+      await Promise.all(images.map(image => image.decode()));
+      window.print();
+    } catch {
+      showToast('Some QR codes could not load. Please refresh before printing.');
+    }
+  };
+
   // Print QR modal state
   const [printTable, setPrintTable] = useState(null);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
@@ -437,7 +488,7 @@ export default function RestaurantAdmin() {
       console.error("Firestore kitchenAccess error", error);
     });
     return () => unsubscribe();
-  }, [selectedRestId, user]);
+  }, [selectedRestId, user, isSuspended]);
 
   const getKdsLimitNum = (limit) => {
     if (!limit || limit === 'Unlimited') return Infinity;
@@ -574,8 +625,6 @@ export default function RestaurantAdmin() {
 
   // Real-time order notification system states
   const [notificationQueue, setNotificationQueue] = useState([]);
-  const [currentNotification, setCurrentNotification] = useState(null);
-  const [isFadingOut, setIsFadingOut] = useState(false);
 
   // Sound play helper using high-fidelity Web Audio API synthesizer
   const playNotificationSound = () => {
@@ -608,6 +657,7 @@ export default function RestaurantAdmin() {
 
           osc2.connect(gain2);
           gain2.connect(ctx.destination);
+          osc2.onended = () => ctx.close();
           osc2.start();
           osc2.stop(ctx.currentTime + 0.4);
         } catch (e) {
@@ -623,6 +673,7 @@ export default function RestaurantAdmin() {
   useEffect(() => {
     if (!user || !selectedRestId) return;
 
+    let catalogRequested = false;
     const restDocRef = doc(db, 'restaurants', selectedRestId);
     const unsubscribe = onSnapshot(restDocRef, async (docSnap) => {
       if (docSnap.exists()) {
@@ -644,6 +695,8 @@ export default function RestaurantAdmin() {
         }
 
         setCurrentRest(r);
+        if (catalogRequested) return;
+        catalogRequested = true;
 
         try {
           const [cats, prods, tbls, cpns] = await Promise.all([
@@ -674,67 +727,45 @@ export default function RestaurantAdmin() {
   useEffect(() => {
     if (!user || !selectedRestId || isSuspended) return;
 
-    let isInitialLoad = true;
-
-    const ordersColRef = collection(db, "restaurants", selectedRestId, "orders");
-    const q = query(ordersColRef, orderBy("createdAt", "desc"));
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const list = mergeOrdersWithLocal(snapshot.docs.map(doc => doc.data()), selectedRestId);
-      setOrders(list);
-
-      // Listen for newly added orders
-      snapshot.docChanges().forEach(change => {
-        if (change.type === 'added') {
-          const newOrder = change.doc.data();
-          if (!isInitialLoad) {
-            // This is a genuinely new order! Play sound and queue the notification toast
-            playNotificationSound();
-            setNotificationQueue(prev => [...prev, {
-              id: newOrder.id,
-              tableName: newOrder.tableName || 'Table',
-              orderId: newOrder.id
-            }]);
+    let initialized = false;
+    let disposed = false;
+    const ordersColRef = collection(db, 'restaurants', selectedRestId, 'orders');
+    const q = query(ordersColRef, orderBy('createdAt', 'desc'));
+    // Keep historical data for reports, but only deserialize changed documents.
+    let history = [];
+    const unsubscribe = onSnapshot(q, { includeMetadataChanges: true }, snapshot => {
+      const changes = snapshot.docChanges();
+      const incoming = [];
+      if (!initialized) {
+        history = snapshot.docs.map(item => ({ ...item.data(), id: item.id }));
+        initialized = !snapshot.metadata.fromCache;
+      } else {
+        if (!changes.length) return;
+        history = history.slice();
+        for (const change of changes) {
+          if (change.oldIndex !== -1) history.splice(change.oldIndex, 1);
+          if (change.newIndex !== -1) {
+            const order = { ...change.doc.data(), id: change.doc.id };
+            history.splice(change.newIndex, 0, order);
+            if (change.type === 'added') incoming.push(order);
           }
         }
-      });
-
-      isInitialLoad = false;
-    }, (error) => {
-      console.error("Firestore real-time orders error", error);
-      // Fallback to static fetch in case of permissions or connectivity issue
-      getOrders(selectedRestId).then(setOrders);
+      }
+      setOrders(history);
+      if (incoming.length) {
+        playNotificationSound();
+        setNotificationQueue(prev => [...incoming, ...prev]);
+      }
+    }, error => {
+      console.error('Firestore real-time orders error', error);
+      getOrders(selectedRestId).then(list => { if (!disposed) setOrders(list); });
     });
+    return () => { disposed = true; unsubscribe(); };
+  }, [selectedRestId, user, isSuspended]);
 
-    return () => unsubscribe();
-  }, [selectedRestId, user]);
-
-  // FIFO Queue processing effect for sequential, non-overlapping order notification toasts
-  useEffect(() => {
-    if (!currentNotification && notificationQueue.length > 0) {
-      const nextNotification = notificationQueue[0];
-      setCurrentNotification(nextNotification);
-      setNotificationQueue(prev => prev.slice(1));
-    }
-  }, [notificationQueue, currentNotification]);
-
-  // Auto-dismiss the active notification after 4.5 seconds
-  useEffect(() => {
-    if (currentNotification) {
-      const timer = setTimeout(() => {
-        handleCloseNotification();
-      }, 4500);
-      return () => clearTimeout(timer);
-    }
-  }, [currentNotification]);
-
-  const handleCloseNotification = () => {
-    setIsFadingOut(true);
-    setTimeout(() => {
-      setCurrentNotification(null);
-      setIsFadingOut(false);
-    }, 250); // duration of the fade-out CSS animation
-  };
+  const dismissOrder = React.useCallback(id => {
+    setNotificationQueue(prev => prev.filter(order => order.id !== id));
+  }, []);
 
   // Refresh helper for other metadata (orders are updated in real-time)
   const refreshCollections = async () => {
@@ -839,13 +870,13 @@ export default function RestaurantAdmin() {
       id: `cat_${Date.now()}`, restaurantId: currentRest.id, name: newCatName, order: categories.length + 1
     });
     setNewCatName(''); setShowAddCategory(false);
-    refreshCollections();
+    getCategories(currentRest.id).then(setCategories);
   };
 
   const handleDeleteCategory = async (id) => {
     if (window.confirm("Deleting this category won't delete your products but they will lose category bindings. Proceed?")) {
       await deleteCategory(currentRest.id, id);
-      refreshCollections();
+      getCategories(currentRest.id).then(setCategories);
     }
   };
 
@@ -882,7 +913,7 @@ export default function RestaurantAdmin() {
 
     setShowAddProduct(false);
     setNewProd({ name: '', description: '', price: '', categoryId: '', imageUrl: '', isAvailable: true, isPopular: false, isSpecial: false });
-    refreshCollections();
+    getProducts(currentRest.id).then(setProducts);
   };
 
   const handleEditProductClick = (prod) => {
@@ -908,13 +939,13 @@ export default function RestaurantAdmin() {
 
   const handleToggleProductAvailability = async (id, currentVal) => {
     await updateProduct(currentRest.id, id, { isAvailable: !currentVal });
-    refreshCollections();
+    getProducts(currentRest.id).then(setProducts);
   };
 
   const handleDeleteProduct = async (id) => {
     if (window.confirm("Delete this food item?")) {
       await deleteProduct(currentRest.id, id);
-      refreshCollections();
+      getProducts(currentRest.id).then(setProducts);
     }
   };
 
@@ -926,20 +957,19 @@ export default function RestaurantAdmin() {
       id: `tbl_${Date.now()}`, restaurantId: currentRest.id, tableName: newTableName
     });
     setNewTableName(''); setShowAddTable(false);
-    refreshCollections();
+    getTables(currentRest.id).then(setTables);
   };
 
   const handleDeleteTable = async (id) => {
     if (window.confirm("Delete this table QR mapping?")) {
       await deleteTable(currentRest.id, id);
-      refreshCollections();
+      getTables(currentRest.id).then(setTables);
     }
   };
 
   // ── Order Operations ──────────────────────────
   const handleUpdateStatus = async (orderId, newStatus) => {
     await updateOrderStatus(currentRest.id, orderId, newStatus);
-    refreshCollections();
   };
 
   const formatOrderDateTime = (createdAtStr) => {
@@ -972,7 +1002,7 @@ export default function RestaurantAdmin() {
       setOrderToDelete(null);
       setAdminSuccessToast('Order permanently deleted successfully.');
       setTimeout(() => setAdminSuccessToast(''), 3000);
-      refreshCollections();
+
     } catch (err) {
       console.error("Error permanently deleting order: ", err);
     }
@@ -1018,6 +1048,7 @@ export default function RestaurantAdmin() {
     // PDF Export
     if (exportFormats.pdf) {
       try {
+        const { jsPDF } = await import('jspdf');
         const docPDF = new jsPDF('p', 'mm', 'a4');
         docPDF.setFont("helvetica", "normal");
 
@@ -1241,7 +1272,7 @@ export default function RestaurantAdmin() {
       setIsExportModalOpen(false);
       setSelectedExportMonth('');
       setExportStep(1);
-      refreshCollections();
+
     } catch (err) {
       console.error("Error permanently deleting month orders: ", err);
     }
@@ -1259,12 +1290,12 @@ export default function RestaurantAdmin() {
     });
     setNewCoupon({ code: '', discountType: 'percent', discountValue: '', minOrderAmount: '', isActive: true });
     setShowAddCoupon(false);
-    refreshCollections();
+    getCoupons(currentRest.id).then(setCoupons);
   };
 
   const handleDeleteCoupon = async (id) => {
     await deleteCoupon(currentRest.id, id);
-    refreshCollections();
+    getCoupons(currentRest.id).then(setCoupons);
   };
 
   // ── Restaurant Settings ───────────────────────
@@ -1323,52 +1354,35 @@ export default function RestaurantAdmin() {
     setTimeout(() => setPayuStatus(''), 3000);
   };
 
-  // Helper to determine if an order falls into the selected date range
-  const isOrderInDateFilter = (createdAtStr) => {
-    if (!createdAtStr) return false;
-    const now = new Date();
-    const orderDate = new Date(createdAtStr);
-    if (isNaN(orderDate.getTime())) return false;
-
-    if (dateFilter === 'today') {
-      return orderDate.toDateString() === now.toDateString();
-    } else if (dateFilter === 'month') {
-      return orderDate.getMonth() === now.getMonth() &&
-        orderDate.getFullYear() === now.getFullYear();
-    } else if (dateFilter === 'year') {
-      return orderDate.getFullYear() === now.getFullYear();
+  // Avoid repeatedly parsing the full order history while editing forms.
+  const today = new Date().toDateString();
+  const { ordersCount, totalSales, pendingOrdersCount, filteredOrdersForDisplay } = React.useMemo(() => {
+    const now = new Date(today);
+    const matches = (date, filter) => {
+      if (Number.isNaN(date.getTime())) return false;
+      if (filter === 'today') return date.toDateString() === today;
+      if (filter === 'month') return date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
+      if (filter === 'year') return date.getFullYear() === now.getFullYear();
+      return true;
+    };
+    let ordersCount = 0, totalSales = 0, pendingOrdersCount = 0;
+    const filteredOrdersForDisplay = [];
+    for (const order of orders) {
+      if (order.status === 'pending') pendingOrdersCount++;
+      if (!order.createdAt) continue;
+      const date = new Date(order.createdAt);
+      if (matches(date, dateFilter)) {
+        ordersCount++;
+        if (order.status === 'completed' || order.status === 'served') totalSales += order.grandTotal || 0;
+      }
+      if (matches(date, ordersDateFilter)) filteredOrdersForDisplay.push(order);
     }
-    return true;
-  };
-
-  // Helper to determine if an order falls into the selected date range for the Orders tab
-  const isOrderInOrdersDateFilter = (createdAtStr) => {
-    if (!createdAtStr) return false;
-    const now = new Date();
-    const orderDate = new Date(createdAtStr);
-    if (isNaN(orderDate.getTime())) return false;
-
-    if (ordersDateFilter === 'today') {
-      return orderDate.toDateString() === now.toDateString();
-    } else if (ordersDateFilter === 'month') {
-      return orderDate.getMonth() === now.getMonth() &&
-        orderDate.getFullYear() === now.getFullYear();
-    } else if (ordersDateFilter === 'year') {
-      return orderDate.getFullYear() === now.getFullYear();
-    }
-    return true;
-  };
-
-  // Calculations
-  const filteredOrdersForMetrics = orders.filter(o => isOrderInDateFilter(o.createdAt));
-  const totalSales = filteredOrdersForMetrics.filter(o => o.status === 'completed' || o.status === 'served').reduce((acc, curr) => acc + (curr.grandTotal || 0), 0);
-  const ordersCount = filteredOrdersForMetrics.length;
-  const pendingOrdersCount = orders.filter(o => o.status === 'pending').length;
-  const filteredOrdersForDisplay = orders.filter(o => isOrderInOrdersDateFilter(o.createdAt));
+    return { ordersCount, totalSales, pendingOrdersCount, filteredOrdersForDisplay };
+  }, [orders, dateFilter, ordersDateFilter, today]);
 
   // ── Shared styles ─────────────────────────────
   const surface = isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200';
-  const inputCls = `w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-fuchsia-500 transition-colors ${isDark ? 'bg-slate-950 border-slate-800 text-white placeholder:text-slate-600' : 'bg-slate-50 border-slate-200 text-slate-800'}`;
+  const inputCls = `w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500 transition-colors ${isDark ? 'bg-slate-950 border-slate-800 text-white placeholder:text-slate-600' : 'bg-slate-50 border-slate-200 text-slate-800'}`;
   const labelCls = `block text-xs font-semibold uppercase tracking-wider mb-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`;
 
   // ═══════════════════════════════════════════════
@@ -1379,8 +1393,8 @@ export default function RestaurantAdmin() {
       <div className={`min-h-screen font-sans flex items-center justify-center p-4 relative overflow-hidden ${isDark ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-800'}`}>
         {/* Animated background orbs */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          <div className={`absolute -top-40 -left-40 w-[500px] h-[500px] rounded-full blur-[120px] ${isDark ? 'bg-fuchsia-600/20' : 'bg-fuchsia-400/20'}`} />
-          <div className={`absolute -bottom-40 -right-40 w-[600px] h-[600px] rounded-full blur-[140px] ${isDark ? 'bg-violet-600/20' : 'bg-violet-400/20'}`} />
+          <div className={`absolute -top-40 -left-40 w-[500px] h-[500px] rounded-full blur-[120px] ${isDark ? 'bg-blue-600/20' : 'bg-blue-400/20'}`} />
+          <div className={`absolute -bottom-40 -right-40 w-[600px] h-[600px] rounded-full blur-[140px] ${isDark ? 'bg-teal-600/20' : 'bg-teal-400/20'}`} />
           <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] rounded-full blur-[120px] ${isDark ? 'bg-cyan-600/10' : 'bg-cyan-400/10'}`} />
         </div>
 
@@ -1396,16 +1410,16 @@ export default function RestaurantAdmin() {
 
         <div className={`relative w-full max-w-md animate-fade-in`}>
           {/* Glow behind card */}
-          <div className="absolute inset-0 -m-4 bg-gradient-to-br from-fuchsia-500/20 via-violet-500/10 to-transparent blur-2xl rounded-3xl pointer-events-none" />
+          <div className="absolute inset-0 -m-4 bg-gradient-to-br from-blue-500/20 via-teal-500/10 to-transparent blur-2xl rounded-3xl pointer-events-none" />
 
           <div className={`relative p-8 md:p-10 rounded-3xl border shadow-2xl backdrop-blur-xl ${isDark ? 'bg-slate-900/80 border-slate-800/80' : 'bg-white/80 border-slate-200/80'}`}>
             {/* Header */}
             <div className="flex items-center gap-3 mb-8">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-600 to-fuchsia-600 flex items-center justify-center shadow-lg shadow-fuchsia-500/30">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-teal-600 to-blue-600 flex items-center justify-center shadow-lg shadow-blue-500/30">
                 <FiLock className="text-white text-lg" />
               </div>
               <div>
-                <span className="text-fuchsia-500 text-[10px] font-bold uppercase tracking-widest">
+                <span className="text-blue-500 text-[10px] font-bold uppercase tracking-widest">
                   Restaurant Admin Gate
                 </span>
                 <h2 className={`text-2xl font-bold font-display tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
@@ -1426,7 +1440,7 @@ export default function RestaurantAdmin() {
                   <input
                     type="email" value={email} onChange={(e) => setEmail(e.target.value)}
                     placeholder="manager@restaurant.com"
-                    className={`w-full border rounded-2xl py-3.5 pl-12 pr-4 text-sm focus:outline-none focus:border-fuchsia-500 focus:ring-2 focus:ring-fuchsia-500/20 transition-all ${isDark ? 'bg-slate-950/60 border-slate-800 text-white placeholder:text-slate-600' : 'bg-slate-50 border-slate-200 text-slate-800 placeholder:text-slate-400'}`}
+                    className={`w-full border rounded-2xl py-3.5 pl-12 pr-4 text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all ${isDark ? 'bg-slate-950/60 border-slate-800 text-white placeholder:text-slate-600' : 'bg-slate-50 border-slate-200 text-slate-800 placeholder:text-slate-400'}`}
                     required
                   />
                 </div>
@@ -1438,15 +1452,15 @@ export default function RestaurantAdmin() {
                   <input
                     type="password" value={password} onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className={`w-full border rounded-2xl py-3.5 pl-12 pr-4 text-sm focus:outline-none focus:border-fuchsia-500 focus:ring-2 focus:ring-fuchsia-500/20 transition-all ${isDark ? 'bg-slate-950/60 border-slate-800 text-white placeholder:text-slate-600' : 'bg-slate-50 border-slate-200 text-slate-800 placeholder:text-slate-400'}`}
+                    className={`w-full border rounded-2xl py-3.5 pl-12 pr-4 text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all ${isDark ? 'bg-slate-950/60 border-slate-800 text-white placeholder:text-slate-600' : 'bg-slate-50 border-slate-200 text-slate-800 placeholder:text-slate-400'}`}
                     required
                   />
                 </div>
-                {authError && <p className="text-xs text-pink-500 mt-2 flex items-center gap-1.5"><FiAlertTriangle /> {authError}</p>}
+                {authError && <p className="text-xs text-red-500 mt-2 flex items-center gap-1.5"><FiAlertTriangle /> {authError}</p>}
               </div>
               <button
                 type="submit" disabled={authLoading}
-                className="w-full bg-gradient-to-r from-fuchsia-500 to-violet-600 hover:from-fuchsia-600 hover:to-violet-700 active:scale-[0.98] text-white font-bold py-4 rounded-2xl text-sm shadow-xl shadow-fuchsia-500/30 transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full bg-gradient-to-r from-blue-700 to-blue-600 hover:from-blue-800 hover:to-blue-700 active:scale-[0.98] text-white font-bold py-4 rounded-2xl text-sm shadow-xl shadow-blue-500/30 transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {authLoading ? (<><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /><span>Signing in...</span></>) : (<>Sign In to Storefront <FiArrowRight className="w-4 h-4" /></>)}
               </button>
@@ -1469,7 +1483,7 @@ export default function RestaurantAdmin() {
       <div className={`min-h-screen font-sans flex items-center justify-center p-4 ${isDark ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-800'}`}>
         <div className={`w-full max-w-md p-8 rounded-2xl border shadow-2xl text-center animate-fade-in ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/80'
           }`}>
-          <div className="w-16 h-16 bg-pink-500/10 border border-pink-500/20 text-pink-500 rounded-full flex items-center justify-center mx-auto mb-6">
+          <div className="w-16 h-16 bg-red-500/10 border border-red-500/20 text-red-500 rounded-full flex items-center justify-center mx-auto mb-6">
             <FiAlertTriangle className="text-3xl" />
           </div>
           <h2 className={`text-2xl font-bold font-display tracking-tight mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
@@ -1486,7 +1500,7 @@ export default function RestaurantAdmin() {
               setIsSuspended(false);
               await logOut();
             }}
-            className="w-full py-3 bg-fuchsia-500 hover:bg-fuchsia-600 text-slate-950 font-bold rounded-xl text-sm transition-all shadow-lg cursor-pointer"
+            className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm transition-all shadow-lg cursor-pointer"
           >
             Back to Login
           </button>
@@ -1500,7 +1514,7 @@ export default function RestaurantAdmin() {
     return (
       <div className={`min-h-screen font-sans flex items-center justify-center p-4 ${isDark ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-800'}`}>
         <div className={`w-full max-w-md p-8 rounded-2xl border shadow-2xl text-center ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-          <FiAlertTriangle className="text-fuchsia-500 text-5xl mx-auto mb-4 animate-bounce" />
+          <FiAlertTriangle className="text-blue-500 text-5xl mx-auto mb-4 animate-bounce" />
           <h2 className={`text-2xl font-bold font-display tracking-tight mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>Access Denied</h2>
           <p className={`text-sm font-light mb-6 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
             Your current account ({user.email}) does not have permission to view the Restaurant Administration panel.
@@ -1521,17 +1535,17 @@ export default function RestaurantAdmin() {
         <div className={`w-full max-w-md p-8 rounded-2xl border shadow-2xl text-center ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
           {loading ? (
             <>
-              <div className="w-10 h-10 border-4 border-fuchsia-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+              <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
               <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Loading restaurant data...</p>
             </>
           ) : (
             <>
-              <FiAlertTriangle className="text-fuchsia-500 text-5xl mx-auto mb-4" />
+              <FiAlertTriangle className="text-blue-500 text-5xl mx-auto mb-4" />
               <h2 className={`text-xl font-bold mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>No Restaurant Found</h2>
               <p className={`text-sm font-light mb-6 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                 Your account is not linked to any restaurant, or the restaurant no longer exists. Please contact the Super Admin.
               </p>
-              <button onClick={() => logOut()} className="w-full bg-fuchsia-500 hover:bg-fuchsia-600 text-white py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer">Sign Out</button>
+              <button onClick={() => logOut()} className="w-full bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer">Sign Out</button>
             </>
           )}
         </div>
@@ -1551,10 +1565,10 @@ export default function RestaurantAdmin() {
           {/* Logo & Rest details */}
           {currentRest && (
             <div className="flex items-center gap-3 mb-8">
-              <img src={currentRest.logoUrl} alt={currentRest.name} className="w-10 h-10 rounded-lg object-cover bg-slate-800 border border-slate-700" onError={(e) => { e.target.src = "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&q=80&w=200" }} />
+              <img src={currentRest.logoUrl} alt={currentRest.name} className="w-10 h-10 rounded-lg object-cover bg-slate-800 border border-slate-700" onError={imageFallback("https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&q=80&w=200")} />
               <div>
                 <h2 className="font-bold font-display text-sm truncate max-w-[140px] text-white">{currentRest.name}</h2>
-                <p className="text-[10px] text-fuchsia-400 font-mono">Store Administrator</p>
+                <p className="text-[10px] text-blue-400 font-mono">Store Administrator</p>
               </div>
             </div>
           )}
@@ -1576,7 +1590,7 @@ export default function RestaurantAdmin() {
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg text-sm transition-all text-left font-medium cursor-pointer ${activeTab === tab.id ? 'bg-fuchsia-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
+                className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg text-sm transition-all text-left font-medium cursor-pointer ${activeTab === tab.id ? 'bg-blue-600 text-white font-bold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
                   }`}
               >
                 <div className="flex items-center gap-3">
@@ -1584,7 +1598,7 @@ export default function RestaurantAdmin() {
                   <span>{tab.label}</span>
                 </div>
                 {tab.badge ? (
-                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${activeTab === tab.id ? 'bg-slate-950 text-fuchsia-400' : 'bg-fuchsia-500/10 text-fuchsia-400'}`}>{tab.badge}</span>
+                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${activeTab === tab.id ? 'bg-slate-950 text-blue-400' : 'bg-blue-500/10 text-blue-400'}`}>{tab.badge}</span>
                 ) : null}
               </button>
             ))}
@@ -1599,7 +1613,7 @@ export default function RestaurantAdmin() {
           <button onClick={() => navigate('/')} className="w-full flex items-center justify-center gap-2 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 font-medium cursor-pointer">
             Launchpad
           </button>
-          <button onClick={() => logOut()} className="w-full flex items-center justify-center gap-2 py-2 rounded-lg bg-slate-800/40 hover:bg-slate-800 text-xs text-pink-400 font-medium cursor-pointer">
+          <button onClick={() => logOut()} className="w-full flex items-center justify-center gap-2 py-2 rounded-lg bg-slate-800/40 hover:bg-slate-800 text-xs text-red-400 font-medium cursor-pointer">
             <FiPower /> Sign Out
           </button>
         </div>
@@ -1629,7 +1643,7 @@ export default function RestaurantAdmin() {
                       : 'bg-white border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-50'
                     }`}
                 >
-                  <FiCalendar className="text-fuchsia-500 text-base" />
+                  <FiCalendar className="text-blue-500 text-base" />
                   <span>
                     Show: {dateFilter === 'today' ? 'Today' : dateFilter === 'month' ? 'This Month' : 'This Year'}
                   </span>
@@ -1659,8 +1673,8 @@ export default function RestaurantAdmin() {
                           }}
                           className={`w-full text-left px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${isSelected
                               ? isDark
-                                ? 'bg-fuchsia-500/10 text-fuchsia-400'
-                                : 'bg-fuchsia-50 text-fuchsia-600'
+                                ? 'bg-blue-500/10 text-blue-400'
+                                : 'bg-blue-50 text-blue-600'
                               : isDark
                                 ? 'text-slate-400 hover:bg-slate-800/50 hover:text-white'
                                 : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
@@ -1687,9 +1701,9 @@ export default function RestaurantAdmin() {
                       ? '✓ This month\'s checkouts'
                       : '✓ This year\'s checkouts',
                   icon: '₹',
-                  color: 'text-fuchsia-500',
-                  bg: 'bg-fuchsia-500/10',
-                  subColor: isDark ? 'text-violet-400' : 'text-violet-600'
+                  color: 'text-blue-500',
+                  bg: 'bg-blue-500/10',
+                  subColor: isDark ? 'text-teal-400' : 'text-teal-600'
                 },
                 {
                   label: 'Total Orders',
@@ -1702,14 +1716,14 @@ export default function RestaurantAdmin() {
                   icon: <FiShoppingBag />,
                   color: 'text-cyan-500',
                   bg: 'bg-cyan-500/10',
-                  subColor: isDark ? 'text-slate-500' : 'text-slate-500'
+                  subColor: isDark ? 'text-slate-400' : 'text-slate-500'
                 },
-                { label: 'Active Tables', value: tables.length, sub: 'Active mapped locations', icon: <FiGrid />, color: 'text-purple-500', bg: 'bg-purple-500/10', subColor: isDark ? 'text-slate-500' : 'text-slate-500' },
-                { label: 'Pending Orders', value: pendingOrdersCount, sub: 'Awaiting acceptance from staff', icon: <FiCoffee />, color: 'text-pink-500', bg: 'bg-pink-500/10', subColor: isDark ? 'text-slate-500' : 'text-slate-500' },
+                { label: 'Active Tables', value: tables.length, sub: 'Active mapped locations', icon: <FiGrid />, color: 'text-blue-500', bg: 'bg-blue-500/10', subColor: isDark ? 'text-slate-400' : 'text-slate-500' },
+                { label: 'Pending Orders', value: pendingOrdersCount, sub: 'Awaiting acceptance from staff', icon: <FiCoffee />, color: 'text-amber-500', bg: 'bg-amber-500/10', subColor: isDark ? 'text-slate-400' : 'text-slate-500' },
               ].map(stat => (
                 <div key={stat.label} className={`p-6 rounded-2xl border shadow-sm ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/80'}`}>
                   <div className="flex justify-between items-center mb-4">
-                    <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-400'}`}>{stat.label}</span>
+                    <span className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{stat.label}</span>
                     <div className={`w-8 h-8 rounded-lg ${stat.bg} ${stat.color} flex items-center justify-center font-bold text-sm`}>{stat.icon}</div>
                   </div>
                   <h3 className={`text-3xl font-extrabold font-mono ${isDark ? 'text-white' : 'text-slate-900'}`}>{stat.value}</h3>
@@ -1725,7 +1739,6 @@ export default function RestaurantAdmin() {
                 <div className="space-y-4">
                   {tables.map(tbl => {
                     const scanLink = `${window.location.origin}/customer?r=${currentRest.id}&t=${tbl.id}`;
-                    const qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(scanLink)}`;
                     return (
                       <div key={tbl.id} className={`flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-xl border gap-4 text-xs ${isDark ? 'bg-slate-800/40 border-slate-700' : 'bg-slate-50 border-slate-100'}`}>
                         <div className="min-w-0 flex-1">
@@ -1733,8 +1746,8 @@ export default function RestaurantAdmin() {
                           <p className={`text-xs break-all sm:truncate max-w-full select-all mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} title={scanLink}>{scanLink}</p>
                         </div>
                         <div className="flex items-center gap-3 shrink-0 justify-end sm:justify-start">
-                          <img src={qrImg} alt="QR" className="w-8 h-8 rounded border bg-white p-0.5 shrink-0" />
-                          <a href={scanLink} target="_blank" rel="noreferrer" className="px-2.5 py-1.5 bg-fuchsia-500/10 hover:bg-fuchsia-500/20 text-fuchsia-600 rounded font-semibold text-[11px] uppercase tracking-wider text-center shrink-0">Test Scan</a>
+                          <QrImage value={scanLink} alt="QR" className="w-8 h-8 rounded border bg-white p-0.5 shrink-0" />
+                          <a href={scanLink} target="_blank" rel="noreferrer" className="px-2.5 py-1.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 rounded font-semibold text-[11px] uppercase tracking-wider text-center shrink-0">Test Scan</a>
                         </div>
                       </div>
                     );
@@ -1766,7 +1779,7 @@ export default function RestaurantAdmin() {
                 <h1 className={`text-3xl font-bold font-display tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Menu Categories</h1>
                 <p className={`text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Organize your digital food menu items into clean scrollable categories.</p>
               </div>
-              <button onClick={() => setShowAddCategory(!showAddCategory)} className="px-4 py-2 bg-fuchsia-500 hover:bg-fuchsia-600 text-slate-950 font-bold rounded-xl text-sm transition-all shadow-md flex items-center gap-1.5 cursor-pointer">
+              <button onClick={() => setShowAddCategory(!showAddCategory)} className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm transition-all shadow-md flex items-center gap-1.5 cursor-pointer">
                 <FiPlus /> New Category
               </button>
             </div>
@@ -1774,10 +1787,10 @@ export default function RestaurantAdmin() {
             {showAddCategory && (
               <form onSubmit={handleAddCategory} className={`p-6 rounded-xl border shadow-sm max-w-md animate-fade-in space-y-3 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
                 <h3 className={`font-bold text-sm ${isDark ? 'text-white' : 'text-slate-900'}`}>Add Category</h3>
-                <input type="text" required placeholder="e.g. Signature Cocktails, Vegan Mains" value={newCatName} onChange={(e) => setNewCatName(e.target.value)} className={`w-full border rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-fuchsia-500 ${isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'}`} />
+                <input type="text" required placeholder="e.g. Signature Cocktails, Vegan Mains" value={newCatName} onChange={(e) => setNewCatName(e.target.value)} className={`w-full border rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-blue-500 ${isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'}`} />
                 <div className="flex gap-2 justify-end pt-2">
                   <button type="button" onClick={() => setShowAddCategory(false)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${isDark ? 'bg-slate-800 text-slate-400 hover:bg-slate-700' : 'bg-slate-100 hover:bg-slate-200 text-slate-500'}`}>Cancel</button>
-                  <button type="submit" className="px-3 py-1.5 bg-fuchsia-500 hover:bg-fuchsia-600 rounded-lg text-xs font-bold text-slate-950">Add</button>
+                  <button type="submit" className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 rounded-lg text-xs font-bold text-white">Add</button>
                 </div>
               </form>
             )}
@@ -1799,7 +1812,7 @@ export default function RestaurantAdmin() {
                       <td className="px-6 py-4 font-mono text-xs">{cat.id}</td>
                       <td className="px-6 py-4">{cat.order || idx + 1}</td>
                       <td className="px-6 py-4 text-right">
-                        <button onClick={() => handleDeleteCategory(cat.id)} className="p-1.5 rounded-lg bg-pink-50 text-pink-500 hover:bg-pink-100 border border-pink-100 transition-colors cursor-pointer"><FiTrash2 /></button>
+                        <button onClick={() => handleDeleteCategory(cat.id)} className="p-1.5 rounded-lg bg-red-50 text-red-500 hover:bg-red-100 border border-red-100 transition-colors cursor-pointer"><FiTrash2 /></button>
                       </td>
                     </tr>
                   ))}
@@ -1837,21 +1850,23 @@ export default function RestaurantAdmin() {
                   } else {
                     setShowAddProduct(false);
                   }
-                }} className="px-4 py-2 bg-fuchsia-500 hover:bg-fuchsia-600 text-slate-950 font-bold rounded-xl text-sm transition-all shadow-md flex items-center gap-1.5 cursor-pointer">
+                }} className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm transition-all shadow-md flex items-center gap-1.5 cursor-pointer">
                   <FiPlus /> Add Food Item
                 </button>
               </div>
             </div>
 
             {showImportMenu && (
-              <MenuImporter
-                currentRest={currentRest}
-                categories={categories}
-                products={products}
-                refreshCollections={refreshCollections}
-                onClose={() => setShowImportMenu(false)}
-                isDark={isDark}
-              />
+              <React.Suspense fallback={<PanelLoading />}>
+                <MenuImporter
+                  currentRest={currentRest}
+                  categories={categories}
+                  products={products}
+                  refreshCollections={refreshCollections}
+                  onClose={() => setShowImportMenu(false)}
+                  isDark={isDark}
+                />
+              </React.Suspense>
             )}
 
             {showAddProduct && (
@@ -1904,9 +1919,9 @@ export default function RestaurantAdmin() {
                   <button
                     type="submit"
                     disabled={isUploadingProductImg}
-                    className={`px-4 py-2 rounded-lg text-xs font-bold text-slate-950 transition-all ${isUploadingProductImg
+                    className={`px-4 py-2 rounded-lg text-xs font-bold text-white transition-all ${isUploadingProductImg
                         ? 'bg-slate-400 dark:bg-slate-700 text-slate-200 cursor-not-allowed opacity-50'
-                        : 'bg-fuchsia-500 hover:bg-fuchsia-600'
+                        : 'bg-blue-500 hover:bg-blue-600'
                       }`}
                   >
                     {isUploadingProductImg ? 'Uploading image...' : (editingProdId ? 'Save Changes' : 'Publish Product')}
@@ -1922,19 +1937,19 @@ export default function RestaurantAdmin() {
                   <div key={prod.id} className={`rounded-2xl border overflow-hidden shadow-sm flex flex-col justify-between ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/80'}`}>
                     <div>
                       <div className="relative h-44 bg-slate-100 overflow-hidden">
-                        <img src={prod.imageUrl || "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&q=80&w=400"} alt={prod.name} className="w-full h-full object-cover" onError={(e) => { e.target.src = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&q=80&w=400" }} />
+                        <img loading="lazy" decoding="async" src={prod.imageUrl || "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&q=80&w=400"} alt={prod.name} className="w-full h-full object-cover" onError={imageFallback("https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&q=80&w=400")} />
                         <div className="absolute top-2 right-2 flex flex-col gap-1">
-                          {prod.isPopular && <span className="bg-fuchsia-400 text-slate-950 font-bold uppercase text-[9px] px-2 py-0.5 rounded">Popular</span>}
-                          {prod.isSpecial && <span className="bg-violet-500 text-white font-bold uppercase text-[9px] px-2 py-0.5 rounded">Special</span>}
+                          {prod.isPopular && <span className="bg-blue-400 text-slate-950 font-bold uppercase text-[9px] px-2 py-0.5 rounded">Popular</span>}
+                          {prod.isSpecial && <span className="bg-teal-600 text-white font-bold uppercase text-[9px] px-2 py-0.5 rounded">Special</span>}
                         </div>
                       </div>
                       <div className="p-4 space-y-2">
-                        <span className="text-[10px] font-bold text-fuchsia-600 uppercase tracking-wide bg-fuchsia-50 px-2 py-0.5 rounded">{catName}</span>
+                        <span className="text-[10px] font-bold text-blue-600 uppercase tracking-wide bg-blue-50 px-2 py-0.5 rounded">{catName}</span>
                         <div className="flex justify-between items-center">
                           <h4 className={`font-bold truncate max-w-[180px] ${isDark ? 'text-white' : 'text-slate-900'}`}>{prod.name}</h4>
                           <span className={`font-mono font-bold ${isDark ? 'text-slate-200' : 'text-slate-900'}`}>₹{Number(prod.price || 0).toFixed(2)}</span>
                         </div>
-                        <p className={`text-xs font-light line-clamp-2 ${isDark ? 'text-slate-400' : 'text-slate-400'}`}>{prod.description || 'No description provided.'}</p>
+                        <p className={`text-xs font-light line-clamp-2 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{prod.description || 'No description provided.'}</p>
                       </div>
                     </div>
                     <div className={`px-4 py-3 border-t flex justify-between items-center ${isDark ? 'border-slate-800 bg-slate-800/30' : 'border-slate-100 bg-slate-50/50'}`}>
@@ -1946,7 +1961,7 @@ export default function RestaurantAdmin() {
                         <button onClick={() => handleEditProductClick(prod)} className={`p-1 transition-colors ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`} title="Edit Food Item">
                           <FiEdit2 />
                         </button>
-                        <button onClick={() => handleDeleteProduct(prod.id)} className="p-1 text-pink-500 hover:text-pink-600 transition-colors" title="Delete Food Item"><FiTrash2 /></button>
+                        <button onClick={() => handleDeleteProduct(prod.id)} className="p-1 text-red-500 hover:text-red-600 transition-colors" title="Delete Food Item"><FiTrash2 /></button>
                       </div>
                     </div>
                   </div>
@@ -1967,7 +1982,7 @@ export default function RestaurantAdmin() {
                 <h1 className={`text-3xl font-bold font-display tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Restaurant QR Codes</h1>
                 <p className={`text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Deploy tables, map links, and download print-ready QR codes.</p>
               </div>
-              <button onClick={() => setShowAddTable(!showAddTable)} className="px-4 py-2 bg-fuchsia-500 hover:bg-fuchsia-600 text-slate-950 font-bold rounded-xl text-sm transition-all shadow-md flex items-center gap-1.5 cursor-pointer">
+              <button onClick={() => setShowAddTable(!showAddTable)} className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm transition-all shadow-md flex items-center gap-1.5 cursor-pointer">
                 <FiPlus /> Add Table
               </button>
             </div>
@@ -1975,10 +1990,10 @@ export default function RestaurantAdmin() {
             {showAddTable && (
               <form onSubmit={handleAddTable} className={`p-6 rounded-xl border shadow-sm max-w-md animate-fade-in space-y-3 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
                 <h3 className={`font-bold text-sm ${isDark ? 'text-white' : 'text-slate-900'}`}>Add Table Mapping</h3>
-                <input type="text" required placeholder="e.g. Table 15 (Patio)" value={newTableName} onChange={(e) => setNewTableName(e.target.value)} className={`w-full border rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-fuchsia-500 ${isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'}`} />
+                <input type="text" required placeholder="e.g. Table 15 (Patio)" value={newTableName} onChange={(e) => setNewTableName(e.target.value)} className={`w-full border rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-blue-500 ${isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'}`} />
                 <div className="flex gap-2 justify-end pt-2">
                   <button type="button" onClick={() => setShowAddTable(false)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${isDark ? 'bg-slate-800 text-slate-400' : 'bg-slate-100 text-slate-500'}`}>Cancel</button>
-                  <button type="submit" className="px-3 py-1.5 bg-fuchsia-500 hover:bg-fuchsia-600 rounded-lg text-xs font-bold text-slate-950">Create</button>
+                  <button type="submit" className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 rounded-lg text-xs font-bold text-white">Create</button>
                 </div>
               </form>
             )}
@@ -1986,12 +2001,11 @@ export default function RestaurantAdmin() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {tables.map(tbl => {
                 const scanLink = `${window.location.origin}/customer?r=${currentRest.id}&t=${tbl.id}`;
-                const qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(scanLink)}`;
                 return (
                   <div key={tbl.id} className={`p-6 rounded-2xl border shadow-sm hover:shadow-md transition-shadow flex flex-col md:flex-row gap-6 items-center ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/85'}`}>
                     <div className={`p-4 rounded-xl border text-center flex flex-col items-center shrink-0 ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-100'}`}>
-                      <img src={qrImg} alt="QR Code" className="w-32 h-32 bg-white p-1 rounded-lg border shadow-sm" />
-                      <span className={`text-[10px] font-mono mt-2 ${isDark ? 'text-slate-400' : 'text-slate-400'}`}>Scan MenuMate QR</span>
+                      <QrImage eager value={scanLink} alt="QR Code" className="w-32 h-32 bg-white p-1 rounded-lg border shadow-sm" />
+                      <span className={`text-[10px] font-mono mt-2 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Scan MenuMate QR</span>
                     </div>
                     <div className="flex-1 min-w-0 space-y-3 w-full text-center md:text-left">
                       <div>
@@ -2000,15 +2014,15 @@ export default function RestaurantAdmin() {
                         <span className={`font-mono text-[10px] px-2 py-0.5 rounded ${isDark ? 'bg-slate-800 text-slate-400' : 'bg-slate-100 text-slate-600'}`}>ID: {tbl.id}</span>
                       </div>
                       <div className="flex flex-wrap gap-2 justify-center md:justify-start pt-2">
-                        <a href={scanLink} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg bg-fuchsia-500 text-slate-950 hover:bg-fuchsia-600 font-bold text-[11px] uppercase transition-colors">Test Menu Link</a>
+                        <a href={scanLink} target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 font-bold text-[11px] uppercase transition-colors">Test Menu Link</a>
                         <button
                           onClick={() => { setPrintTable(tbl); setIsPrintModalOpen(true); }}
-                          className="px-3 py-1.5 rounded-lg bg-violet-500 hover:bg-violet-600 font-bold text-[11px] uppercase transition-colors flex items-center gap-1 text-slate-950 cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 font-bold text-[11px] uppercase transition-colors flex items-center gap-1 text-white cursor-pointer"
                         >
                           <FiPrinter className="text-sm shrink-0" /> Print QR
                         </button>
-                        <button onClick={() => window.print()} className={`px-3 py-1.5 rounded-lg font-semibold text-[11px] uppercase transition-colors flex items-center gap-1 ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'}`}><FiPrinter /> Print Sheet</button>
-                        <button onClick={() => handleDeleteTable(tbl.id)} className="p-1.5 rounded-lg bg-pink-50 text-pink-500 hover:bg-pink-100 border border-pink-100 transition-colors cursor-pointer ml-auto"><FiTrash2 /></button>
+                        <button onClick={printTableSheet} className={`px-3 py-1.5 rounded-lg font-semibold text-[11px] uppercase transition-colors flex items-center gap-1 ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'}`}><FiPrinter /> Print Sheet</button>
+                        <button onClick={() => handleDeleteTable(tbl.id)} className="p-1.5 rounded-lg bg-red-50 text-red-500 hover:bg-red-100 border border-red-100 transition-colors cursor-pointer ml-auto"><FiTrash2 /></button>
                       </div>
                     </div>
                   </div>
@@ -2038,8 +2052,8 @@ export default function RestaurantAdmin() {
                     setIsExportModalOpen(true);
                   }}
                   className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-semibold tracking-wide transition-all shadow-sm hover:shadow cursor-pointer ${isDark
-                      ? 'bg-slate-900 border-slate-800 text-fuchsia-400 hover:text-fuchsia-300 hover:bg-slate-800/80'
-                      : 'bg-fuchsia-50 border-fuchsia-200 text-fuchsia-700 hover:text-fuchsia-800 hover:bg-fuchsia-100/50'
+                      ? 'bg-slate-900 border-slate-800 text-blue-400 hover:text-blue-300 hover:bg-slate-800/80'
+                      : 'bg-blue-50 border-blue-200 text-blue-700 hover:text-blue-800 hover:bg-blue-100/50'
                     }`}
                   title="Export old monthly orders and delete them permanently"
                 >
@@ -2059,7 +2073,7 @@ export default function RestaurantAdmin() {
                         : 'bg-white border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-50'
                       }`}
                   >
-                    <FiCalendar className="text-fuchsia-500 text-base" />
+                    <FiCalendar className="text-blue-500 text-base" />
                     <span>
                       Show: {ordersDateFilter === 'today' ? 'Today' : ordersDateFilter === 'month' ? 'This Month' : 'This Year'}
                     </span>
@@ -2089,8 +2103,8 @@ export default function RestaurantAdmin() {
                             }}
                             className={`w-full text-left px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${isSelected
                                 ? isDark
-                                  ? 'bg-fuchsia-500/10 text-fuchsia-400'
-                                  : 'bg-fuchsia-50 text-fuchsia-600'
+                                  ? 'bg-blue-500/10 text-blue-400'
+                                  : 'bg-blue-50 text-blue-600'
                                 : isDark
                                   ? 'text-slate-400 hover:bg-slate-800/50 hover:text-white'
                                   : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
@@ -2157,7 +2171,7 @@ export default function RestaurantAdmin() {
                                       <span className={`font-medium break-words ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
                                         {it.name}
                                       </span>
-                                      <span className={`font-bold shrink-0 text-[11px] px-1.5 py-0.5 rounded ${isDark ? 'bg-slate-800 text-fuchsia-400 border border-slate-700' : 'bg-fuchsia-50 text-fuchsia-800 border border-fuchsia-200/60'
+                                      <span className={`font-bold shrink-0 text-[11px] px-1.5 py-0.5 rounded ${isDark ? 'bg-slate-800 text-blue-400 border border-slate-700' : 'bg-blue-50 text-blue-800 border border-blue-200/60'
                                         }`}>
                                         x{it.quantity}
                                       </span>
@@ -2172,7 +2186,7 @@ export default function RestaurantAdmin() {
                                 <button
                                   type="button"
                                   onClick={() => toggleExpandOrder(order.id)}
-                                  className={`mt-1.5 text-xs font-semibold hover:underline flex items-center gap-1 cursor-pointer ${isDark ? 'text-fuchsia-400 hover:text-fuchsia-300' : 'text-fuchsia-600 hover:text-fuchsia-700'
+                                  className={`mt-1.5 text-xs font-semibold hover:underline flex items-center gap-1 cursor-pointer ${isDark ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-700'
                                     }`}
                                 >
                                   {isExpanded ? (
@@ -2184,7 +2198,7 @@ export default function RestaurantAdmin() {
                               )}
 
                               {order.notes && (
-                                <p className="text-[11px] text-pink-500 font-medium break-words mt-1.5 pt-1 border-t border-pink-500/20">
+                                <p className="text-[11px] text-red-500 font-medium break-words mt-1.5 pt-1 border-t border-red-500/20">
                                   Note: {order.notes}
                                 </p>
                               )}
@@ -2194,11 +2208,11 @@ export default function RestaurantAdmin() {
                             ₹{(order.grandTotal || order.totalAmount || 0).toFixed(2)}
                           </td>
                           <td className="px-6 py-4 align-top">
-                            <span className={`inline-flex items-center gap-0.5 text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${order.status === 'pending' ? 'bg-fuchsia-100 text-fuchsia-700 border border-fuchsia-200' :
+                            <span className={`inline-flex items-center gap-0.5 text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${order.status === 'pending' ? 'bg-blue-100 text-blue-700 border border-blue-200' :
                                 order.status === 'accepted' ? 'bg-blue-100 text-blue-700 border border-blue-200' :
-                                  order.status === 'preparing' ? 'bg-indigo-100 text-indigo-700 border border-indigo-200' :
-                                    order.status === 'ready' ? 'bg-pink-100 text-pink-700 border border-pink-200' :
-                                      order.status === 'served' ? 'bg-violet-100 text-violet-700 border border-violet-200' :
+                                  order.status === 'preparing' ? 'bg-sky-100 text-sky-700 border border-sky-200' :
+                                    order.status === 'ready' ? 'bg-teal-100 text-teal-700 border border-teal-200' :
+                                      order.status === 'served' ? 'bg-teal-100 text-teal-700 border border-teal-200' :
                                         order.status === 'completed' ? 'bg-teal-100 text-teal-700 border border-teal-200' :
                                           'bg-slate-100 text-slate-500 border'
                               }`}>
@@ -2206,7 +2220,7 @@ export default function RestaurantAdmin() {
                             </span>
                           </td>
                           <td className="px-6 py-4 align-top">
-                            <select value={order.status} onChange={(e) => handleUpdateStatus(order.id, e.target.value)} className={`border rounded-lg px-2 py-1 text-xs font-semibold focus:outline-none focus:border-fuchsia-500 ${isDark ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-700'}`}>
+                            <select value={order.status} onChange={(e) => handleUpdateStatus(order.id, e.target.value)} className={`border rounded-lg px-2 py-1 text-xs font-semibold focus:outline-none focus:border-blue-500 ${isDark ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-700'}`}>
                               <option value="pending">Pending</option>
                               <option value="accepted">Accepted</option>
                               <option value="preparing">Preparing</option>
@@ -2221,8 +2235,8 @@ export default function RestaurantAdmin() {
                               <button
                                 onClick={() => setViewBillOrder(order)}
                                 className={`px-2.5 py-1.5 rounded-xl font-semibold text-xs transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap border ${isDark
-                                    ? 'bg-fuchsia-500/10 text-fuchsia-400 hover:bg-fuchsia-500 hover:text-white border-fuchsia-500/30'
-                                    : 'bg-fuchsia-50 text-fuchsia-700 hover:bg-fuchsia-500 hover:text-white border-fuchsia-200'
+                                    ? 'bg-blue-500/10 text-blue-400 hover:bg-blue-500 hover:text-white border-blue-500/30'
+                                    : 'bg-blue-50 text-blue-700 hover:bg-blue-500 hover:text-white border-blue-200'
                                   }`}
                                 title="View Bill & Invoice Preview"
                               >
@@ -2231,7 +2245,7 @@ export default function RestaurantAdmin() {
                               </button>
                               <button
                                 onClick={() => setOrderToDelete(order)}
-                                className="p-1.5 rounded-xl bg-pink-500/10 text-pink-500 hover:text-white hover:bg-pink-500 transition-all cursor-pointer inline-flex items-center justify-center border border-pink-500/20 shrink-0"
+                                className="p-1.5 rounded-xl bg-red-500/10 text-red-500 hover:text-white hover:bg-red-500 transition-all cursor-pointer inline-flex items-center justify-center border border-red-500/20 shrink-0"
                                 title="Delete Order Permanently"
                               >
                                 <FiTrash2 className="text-sm" />
@@ -2259,7 +2273,7 @@ export default function RestaurantAdmin() {
                 <h1 className={`text-3xl font-bold font-display tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>Active Coupons</h1>
                 <p className={`text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Generate discount coupon codes to boost table size and recurring orders.</p>
               </div>
-              <button onClick={() => setShowAddCoupon(!showAddCoupon)} className="px-4 py-2 bg-fuchsia-500 hover:bg-fuchsia-600 text-slate-950 font-bold rounded-xl text-sm transition-all shadow-md flex items-center gap-1.5 cursor-pointer">
+              <button onClick={() => setShowAddCoupon(!showAddCoupon)} className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm transition-all shadow-md flex items-center gap-1.5 cursor-pointer">
                 <FiPlus /> New Coupon
               </button>
             </div>
@@ -2292,7 +2306,7 @@ export default function RestaurantAdmin() {
                 </div>
                 <div className="flex gap-2 justify-end pt-2">
                   <button type="button" onClick={() => setShowAddCoupon(false)} className={`px-4 py-2 rounded-lg text-xs font-semibold ${isDark ? 'bg-slate-800 text-slate-400' : 'bg-slate-100 text-slate-500'}`}>Cancel</button>
-                  <button type="submit" className="px-4 py-2 bg-fuchsia-500 hover:bg-fuchsia-600 rounded-lg text-xs font-bold text-slate-950">Add Coupon</button>
+                  <button type="submit" className="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-xs font-bold text-white">Add Coupon</button>
                 </div>
               </form>
             )}
@@ -2307,7 +2321,7 @@ export default function RestaurantAdmin() {
                       <span> on orders over ₹{cp.minOrderAmount || 0}</span>
                     </p>
                   </div>
-                  <button onClick={() => handleDeleteCoupon(cp.id)} className="p-1.5 rounded-lg bg-pink-50 text-pink-500 hover:bg-pink-100 hover:text-pink-600 transition-colors border border-pink-100 cursor-pointer"><FiTrash2 /></button>
+                  <button onClick={() => handleDeleteCoupon(cp.id)} className="p-1.5 rounded-lg bg-red-50 text-red-500 hover:bg-red-100 hover:text-red-600 transition-colors border border-red-100 cursor-pointer"><FiTrash2 /></button>
                 </div>
               ))}
               {coupons.length === 0 && (
@@ -2334,7 +2348,7 @@ export default function RestaurantAdmin() {
                   setShowAddKitchen(!showAddKitchen);
                   setEditingKitchenId(null);
                 }}
-                className="px-4 py-2 bg-fuchsia-500 hover:bg-fuchsia-600 text-slate-950 font-bold rounded-xl text-sm transition-all shadow-md flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm transition-all shadow-md flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
               >
                 <FiPlus /> New Kitchen Screen
               </button>
@@ -2344,13 +2358,13 @@ export default function RestaurantAdmin() {
             <div className={`p-6 rounded-2xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
               <div className="flex justify-between items-center mb-2 text-sm font-semibold">
                 <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>Active Screens Allocation</span>
-                <span className={isDark ? 'text-violet-400' : 'text-violet-600'}>
+                <span className={isDark ? 'text-teal-400' : 'text-teal-600'}>
                   {kitchenAccessList.length} of {currentRest.kdsLimit || '2'} Screens Used
                 </span>
               </div>
               <div className="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-violet-500 transition-all duration-500"
+                  className="h-full bg-teal-500 transition-all duration-500"
                   style={{
                     width: `${Math.min(100, (kitchenAccessList.length / (getKdsLimitNum(currentRest.kdsLimit) === Infinity ? 10 : getKdsLimitNum(currentRest.kdsLimit))) * 100)}%`
                   }}
@@ -2378,7 +2392,7 @@ export default function RestaurantAdmin() {
                 </div>
                 <div className="flex gap-2 justify-end pt-2">
                   <button type="button" onClick={() => setShowAddKitchen(false)} className={`px-4 py-2 rounded-lg text-xs font-semibold ${isDark ? 'bg-slate-800 text-slate-400' : 'bg-slate-100 text-slate-500'}`}>Cancel</button>
-                  <button type="submit" className="px-4 py-2 bg-fuchsia-500 hover:bg-fuchsia-600 rounded-lg text-xs font-bold text-slate-950">Register Screen</button>
+                  <button type="submit" className="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-xs font-bold text-white">Register Screen</button>
                 </div>
               </form>
             )}
@@ -2400,7 +2414,7 @@ export default function RestaurantAdmin() {
                 </div>
                 <div className="flex gap-2 justify-end pt-2">
                   <button type="button" onClick={() => { setEditingKitchenId(null); setEditingKitchenName(''); }} className={`px-4 py-2 rounded-lg text-xs font-semibold ${isDark ? 'bg-slate-800 text-slate-400' : 'bg-slate-100 text-slate-500'}`}>Cancel</button>
-                  <button type="submit" className="px-4 py-2 bg-fuchsia-500 hover:bg-fuchsia-600 rounded-lg text-xs font-bold text-slate-950">Save Rename</button>
+                  <button type="submit" className="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-xs font-bold text-white">Save Rename</button>
                 </div>
               </form>
             )}
@@ -2413,8 +2427,8 @@ export default function RestaurantAdmin() {
                     <div className="flex justify-between items-start mb-2">
                       <h3 className={`font-bold text-base ${isDark ? 'text-white' : 'text-slate-900'}`}>{item.kitchenName}</h3>
                       <span className={`inline-flex items-center text-[10px] px-2 py-0.5 rounded-full font-extrabold uppercase tracking-wider ${item.status === 'active'
-                          ? 'bg-violet-500/10 text-violet-400 border border-violet-500/20'
-                          : 'bg-pink-500/10 text-pink-400 border border-pink-500/20'
+                          ? 'bg-teal-500/10 text-teal-400 border border-teal-500/20'
+                          : 'bg-red-500/10 text-red-400 border border-red-500/20'
                         }`}>
                         {item.status}
                       </span>
@@ -2424,7 +2438,7 @@ export default function RestaurantAdmin() {
                       {/* Access Key */}
                       <div>
                         <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Access Key</span>
-                        <div className={`flex items-center justify-between p-2 rounded-lg font-mono text-xs ${isDark ? 'bg-slate-950 border-slate-800 text-fuchsia-400' : 'bg-slate-50 border-slate-200 text-slate-800'} border`}>
+                        <div className={`flex items-center justify-between p-2 rounded-lg font-mono text-xs ${isDark ? 'bg-slate-950 border-slate-800 text-blue-400' : 'bg-slate-50 border-slate-200 text-slate-800'} border`}>
                           <span>{item.accessKey}</span>
                           <button
                             type="button"
@@ -2432,7 +2446,7 @@ export default function RestaurantAdmin() {
                               navigator.clipboard.writeText(item.accessKey);
                               showToast("Access Key copied to clipboard!");
                             }}
-                            className="text-[10px] font-bold text-fuchsia-500 hover:underline px-1.5"
+                            className="text-[10px] font-bold text-blue-500 hover:underline px-1.5"
                           >
                             Copy
                           </button>
@@ -2442,7 +2456,7 @@ export default function RestaurantAdmin() {
                       {/* PIN */}
                       <div>
                         <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Kitchen PIN</span>
-                        <div className={`flex items-center justify-between p-2 rounded-lg font-mono text-xs ${isDark ? 'bg-slate-950 border-slate-800 text-fuchsia-400' : 'bg-slate-50 border-slate-200 text-slate-800'} border`}>
+                        <div className={`flex items-center justify-between p-2 rounded-lg font-mono text-xs ${isDark ? 'bg-slate-950 border-slate-800 text-blue-400' : 'bg-slate-50 border-slate-200 text-slate-800'} border`}>
                           <span>{item.pin}</span>
                           <button
                             type="button"
@@ -2450,7 +2464,7 @@ export default function RestaurantAdmin() {
                               navigator.clipboard.writeText(item.pin);
                               showToast("PIN copied to clipboard!");
                             }}
-                            className="text-[10px] font-bold text-fuchsia-500 hover:underline px-1.5"
+                            className="text-[10px] font-bold text-blue-500 hover:underline px-1.5"
                           >
                             Copy
                           </button>
@@ -2481,8 +2495,8 @@ export default function RestaurantAdmin() {
                     <button
                       onClick={() => handleToggleKitchenStatus(item.id, item.status)}
                       className={`px-2.5 py-1.5 text-xs rounded-lg font-medium flex-1 text-center border ${item.status === 'active'
-                          ? 'border-fuchsia-500/20 text-fuchsia-400 bg-fuchsia-500/5 hover:bg-fuchsia-500/10'
-                          : 'border-violet-500/20 text-violet-400 bg-violet-500/5 hover:bg-violet-500/10'
+                          ? 'border-blue-500/20 text-blue-400 bg-blue-500/5 hover:bg-blue-500/10'
+                          : 'border-teal-500/20 text-teal-400 bg-teal-500/5 hover:bg-teal-500/10'
                         }`}
                     >
                       {item.status === 'active' ? 'Disable' : 'Enable'}
@@ -2499,7 +2513,7 @@ export default function RestaurantAdmin() {
                     </button>
                     <button
                       onClick={() => handleDeleteKitchenAccess(item.id, item.kitchenName)}
-                      className="p-1.5 text-xs rounded-lg text-pink-500 bg-pink-500/10 hover:bg-pink-500/20 border border-pink-500/20"
+                      className="p-1.5 text-xs rounded-lg text-red-500 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20"
                     >
                       <FiTrash2 />
                     </button>
@@ -2517,26 +2531,30 @@ export default function RestaurantAdmin() {
 
         {/* ── TAB FLOORMAP: FLOOR MAP ─────────── */}
         {activeTab === 'floormap' && currentRest && (
-          <FloorMapManager
-            restaurantId={currentRest.id}
-            physicalTables={tables}
-            orders={orders}
-            currentRest={currentRest}
-          />
+          <React.Suspense fallback={<PanelLoading />}>
+            <FloorMapManager
+              restaurantId={currentRest.id}
+              physicalTables={tables}
+              orders={orders}
+              currentRest={currentRest}
+            />
+          </React.Suspense>
         )}
 
         {/* ── TAB BILLING: BILLING SYSTEM ──────── */}
         {activeTab === 'billing' && currentRest && (
-          <BillingSystem
-            restaurantId={currentRest.id}
-            products={products}
-            categories={categories}
-            tables={tables}
-            orders={orders}
-            currentRest={currentRest}
-            isDark={isDark}
-            onShowStatus={showToast}
-          />
+          <React.Suspense fallback={<PanelLoading />}>
+            <BillingSystem
+              restaurantId={currentRest.id}
+              products={products}
+              categories={categories}
+              tables={tables}
+              orders={orders}
+              currentRest={currentRest}
+              isDark={isDark}
+              onShowStatus={showToast}
+            />
+          </React.Suspense>
         )}
 
         {/* ── TAB 7: SETTINGS ───────────────────── */}
@@ -2575,8 +2593,8 @@ export default function RestaurantAdmin() {
                 <div>
                   <label className={labelCls}>Brand Primary Theme Color</label>
                   <div className="flex gap-3">
-                    <input type="color" value={currentRest.themeColor || '#10b981'} onChange={(e) => setCurrentRest({ ...currentRest, themeColor: e.target.value })} className={`border rounded-xl h-10 w-16 p-1 focus:outline-none cursor-pointer ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} />
-                    <input type="text" value={currentRest.themeColor || '#10b981'} disabled className={`flex-1 border rounded-xl px-4 py-2 text-sm font-mono ${isDark ? 'bg-slate-800 border-slate-700 text-slate-400' : 'bg-slate-100 border-slate-200 text-slate-500'}`} />
+                    <input type="color" value={currentRest.themeColor || '#123b63'} onChange={(e) => setCurrentRest({ ...currentRest, themeColor: e.target.value })} className={`border rounded-xl h-10 w-16 p-1 focus:outline-none cursor-pointer ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`} />
+                    <input type="text" value={currentRest.themeColor || '#123b63'} disabled className={`flex-1 border rounded-xl px-4 py-2 text-sm font-mono ${isDark ? 'bg-slate-800 border-slate-700 text-slate-400' : 'bg-slate-100 border-slate-200 text-slate-500'}`} />
                   </div>
                 </div>
               </div>
@@ -2646,7 +2664,7 @@ export default function RestaurantAdmin() {
                     </div>
 
                     <div className="flex items-center gap-3">
-                      <span className={`text-xs font-black tracking-wider ${currentRest.showPoweredBy ? 'text-fuchsia-500' : isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                      <span className={`text-xs font-black tracking-wider ${currentRest.showPoweredBy ? 'text-blue-500' : isDark ? 'text-slate-500' : 'text-slate-400'}`}>
                         {currentRest.showPoweredBy ? 'ON' : 'OFF'}
                       </span>
                       <button
@@ -2658,7 +2676,7 @@ export default function RestaurantAdmin() {
                             includePoweredByInPrint: !currentRest.showPoweredBy
                           });
                         }}
-                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${currentRest.showPoweredBy ? 'bg-fuchsia-500' : isDark ? 'bg-slate-700' : 'bg-slate-200'
+                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${currentRest.showPoweredBy ? 'bg-blue-500' : isDark ? 'bg-slate-700' : 'bg-slate-200'
                           }`}
                       >
                         <span
@@ -2694,7 +2712,7 @@ export default function RestaurantAdmin() {
                           type="button"
                           onClick={() => setCurrentRest({ ...currentRest, printLayout: layout.id })}
                           className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${selected
-                              ? 'border-fuchsia-500 bg-fuchsia-500/10 text-fuchsia-500 shadow-sm'
+                              ? 'border-blue-500 bg-blue-500/10 text-blue-500 shadow-sm'
                               : isDark
                                 ? 'border-slate-800 bg-slate-900/60 text-slate-300 hover:border-slate-700'
                                 : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
@@ -2702,11 +2720,11 @@ export default function RestaurantAdmin() {
                         >
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-bold">{layout.name}</span>
-                            <div className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center ${selected ? 'border-fuchsia-500 bg-fuchsia-500' : 'border-slate-400'}`}>
+                            <div className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center ${selected ? 'border-blue-500 bg-blue-500' : 'border-slate-400'}`}>
                               {selected && <div className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
                             </div>
                           </div>
-                          <p className={`text-[10px] mt-1 ${selected ? 'text-fuchsia-500/80' : 'text-slate-500'}`}>{layout.desc}</p>
+                          <p className={`text-[10px] mt-1 ${selected ? 'text-blue-500/80' : 'text-slate-500'}`}>{layout.desc}</p>
                         </button>
                       );
                     })}
@@ -2753,13 +2771,13 @@ export default function RestaurantAdmin() {
                         <p className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'} mt-0.5`}>{opt.desc}</p>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className={`text-[10px] font-black tracking-wider ${opt.val ? 'text-fuchsia-500' : isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                        <span className={`text-[10px] font-black tracking-wider ${opt.val ? 'text-blue-500' : isDark ? 'text-slate-500' : 'text-slate-400'}`}>
                           {opt.val ? 'ON' : 'OFF'}
                         </span>
                         <button
                           type="button"
                           onClick={opt.toggle}
-                          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${opt.val ? 'bg-fuchsia-500' : isDark ? 'bg-slate-700' : 'bg-slate-200'
+                          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${opt.val ? 'bg-blue-500' : isDark ? 'bg-slate-700' : 'bg-slate-200'
                             }`}
                         >
                           <span
@@ -2779,12 +2797,12 @@ export default function RestaurantAdmin() {
                   disabled={isUploadingLogoImg}
                   className={`px-6 py-2.5 font-bold rounded-xl text-sm transition-all shadow cursor-pointer ${isUploadingLogoImg
                       ? 'bg-slate-400 dark:bg-slate-700 text-slate-200 cursor-not-allowed opacity-50'
-                      : 'bg-fuchsia-500 hover:bg-fuchsia-600 text-slate-950'
+                      : 'bg-blue-600 hover:bg-blue-700 text-white'
                     }`}
                 >
                   {isUploadingLogoImg ? 'Uploading logo...' : 'Save Store Settings'}
                 </button>
-                {settingsStatus && <span className="text-xs font-semibold text-violet-500 animate-pulse">{settingsStatus}</span>}
+                {settingsStatus && <span className="text-xs font-semibold text-teal-500 animate-pulse">{settingsStatus}</span>}
               </div>
             </form>
 
@@ -2813,29 +2831,15 @@ export default function RestaurantAdmin() {
       </main>
 
       {/* Real-time Order Notification Toast */}
-      {currentNotification && (
-        <div className={`fixed top-4 right-4 z-50 w-full max-w-sm p-4 bg-[#16a34a] text-white rounded-2xl shadow-xl border border-violet-500/30 flex items-start gap-3 select-none ${isFadingOut ? 'animate-fade-out-right' : 'animate-slide-in-right'
-          }`}>
-          <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center font-bold text-lg text-white shrink-0">
-            🔔
-          </div>
-          <div className="flex-1">
-            <h4 className="font-extrabold text-sm tracking-tight">New Order Received</h4>
-            <p className="text-xs font-semibold opacity-90 mt-0.5">Table No: {currentNotification.tableName}</p>
-            <p className="text-[10px] font-mono opacity-80 mt-1">Order #{currentNotification.orderId}</p>
-          </div>
-          <button
-            onClick={handleCloseNotification}
-            className="p-1 rounded-lg hover:bg-white/10 active:bg-white/20 text-white transition-colors cursor-pointer"
-          >
-            <FiX className="text-base" />
-          </button>
+      {notificationQueue.length > 0 && (
+        <div aria-live="polite" className="fixed top-4 right-4 z-50 w-[calc(100%-2rem)] max-w-sm max-h-[85vh] overflow-y-auto space-y-2">
+          {notificationQueue.map(order => <OrderNotice key={order.id} order={order} dismiss={dismissOrder} />)}
         </div>
       )}
 
       {/* Admin Action Success Toast */}
       {adminSuccessToast && (
-        <div className="fixed bottom-4 right-4 z-50 w-full max-w-sm p-4 bg-[#16a34a] text-white rounded-2xl shadow-xl border border-violet-500/30 flex items-center gap-3 select-none animate-slide-in-right">
+        <div className="fixed bottom-4 right-4 z-50 w-full max-w-sm p-4 bg-teal-700 text-white rounded-2xl shadow-xl border border-teal-500/30 flex items-center gap-3 select-none animate-slide-in-right">
           <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center font-bold text-lg text-white shrink-0">
             ✓
           </div>
@@ -2851,13 +2855,17 @@ export default function RestaurantAdmin() {
         </div>
       )}
 
-      <QRPrintSystem
-        isOpen={isPrintModalOpen}
-        onClose={() => { setIsPrintModalOpen(false); setPrintTable(null); }}
-        table={printTable}
-        restaurant={currentRest}
-        isDark={isDark}
-      />
+      {isPrintModalOpen && (
+        <React.Suspense fallback={<PanelLoading />}>
+          <QRPrintSystem
+            isOpen={isPrintModalOpen}
+            onClose={() => { setIsPrintModalOpen(false); setPrintTable(null); }}
+            table={printTable}
+            restaurant={currentRest}
+            isDark={isDark}
+          />
+        </React.Suspense>
+      )}
 
       {/* View Bill Preview Modal */}
       {viewBillOrder && (() => {
@@ -2871,7 +2879,7 @@ export default function RestaurantAdmin() {
               {/* Modal Header */}
               <div className={`px-6 py-4 border-b flex justify-between items-center ${isDark ? 'border-slate-800 bg-slate-900/50' : 'border-slate-100 bg-slate-50'}`}>
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-xl bg-fuchsia-500/10 text-fuchsia-500 border border-fuchsia-500/20">
+                  <div className="p-2 rounded-xl bg-blue-500/10 text-blue-500 border border-blue-500/20">
                     <FiFileText className="text-lg" />
                   </div>
                   <div>
@@ -2894,7 +2902,7 @@ export default function RestaurantAdmin() {
 
               {/* Modal Body - Printable Invoice Card */}
               <div className="p-6 overflow-y-auto max-h-[70vh] space-y-6">
-                <div className={`p-6 rounded-2xl border shadow-sm space-y-5 ${isDark ? 'bg-slate-950/80 border-slate-800' : 'bg-fuchsia-50/20 border-fuchsia-200/50'}`}>
+                <div className={`p-6 rounded-2xl border shadow-sm space-y-5 ${isDark ? 'bg-slate-950/80 border-slate-800' : 'bg-blue-50/20 border-blue-200/50'}`}>
 
                   {/* Restaurant Brand Header */}
                   <div className="text-center pb-4 border-b border-dashed border-slate-300 dark:border-slate-800 space-y-1">
@@ -2924,7 +2932,7 @@ export default function RestaurantAdmin() {
                   <div className={`p-3.5 rounded-xl border grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs ${isDark ? 'bg-slate-900/90 border-slate-800 text-slate-300' : 'bg-white border-slate-200/80 text-slate-700'}`}>
                     <div>
                       <span className="text-[10px] uppercase font-bold text-slate-400 block">Bill Number</span>
-                      <span className="font-mono font-bold text-fuchsia-500">{billData.billNumber}</span>
+                      <span className="font-mono font-bold text-blue-500">{billData.billNumber}</span>
                     </div>
                     <div>
                       <span className="text-[10px] uppercase font-bold text-slate-400 block">Order ID</span>
@@ -2936,19 +2944,19 @@ export default function RestaurantAdmin() {
                     </div>
                     <div>
                       <span className="text-[10px] uppercase font-bold text-slate-400 block">Order Type</span>
-                      <span className="font-semibold uppercase tracking-wider text-[11px] text-fuchsia-600 dark:text-fuchsia-400">{billData.orderType}</span>
+                      <span className="font-semibold uppercase tracking-wider text-[11px] text-blue-600 dark:text-blue-400">{billData.orderType}</span>
                     </div>
                     {billData.tableName && (
                       <div>
                         <span className="text-[10px] uppercase font-bold text-slate-400 block">Table</span>
-                        <span className="font-bold text-violet-600 dark:text-violet-400">{billData.tableName}</span>
+                        <span className="font-bold text-teal-600 dark:text-teal-400">{billData.tableName}</span>
                       </div>
                     )}
                     <div>
                       <span className="text-[10px] uppercase font-bold text-slate-400 block">Payment Status</span>
                       <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase mt-0.5 ${String(billData.paymentStatus).toLowerCase() === 'paid'
-                          ? 'bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-400'
-                          : 'bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-950/60 dark:text-fuchsia-400'
+                          ? 'bg-teal-100 text-teal-700 dark:bg-teal-950/60 dark:text-teal-400'
+                          : 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-400'
                         }`}>
                         {billData.paymentStatus}
                       </span>
@@ -2989,7 +2997,7 @@ export default function RestaurantAdmin() {
                     </div>
 
                     {billData.discount > 0 && (
-                      <div className="flex justify-between font-medium text-violet-600 dark:text-violet-400">
+                      <div className="flex justify-between font-medium text-teal-600 dark:text-teal-400">
                         <span>Coupon Discount {billData.couponCode ? `(${billData.couponCode})` : ''}</span>
                         <span className="font-mono font-bold">-₹{billData.discount.toFixed(2)}</span>
                       </div>
@@ -3011,12 +3019,12 @@ export default function RestaurantAdmin() {
 
                     <div className="pt-2 border-t border-slate-300 dark:border-slate-800 flex justify-between items-center text-sm font-bold">
                       <span className={isDark ? 'text-white' : 'text-slate-900'}>Grand Total</span>
-                      <span className="font-mono text-lg text-fuchsia-500">₹{billData.grandTotal.toFixed(2)}</span>
+                      <span className="font-mono text-lg text-blue-500">₹{billData.grandTotal.toFixed(2)}</span>
                     </div>
                   </div>
 
                   {billData.notes && (
-                    <div className="p-3 rounded-xl bg-pink-50 dark:bg-pink-950/30 border border-pink-200/60 dark:border-pink-900/40 text-xs text-pink-600 dark:text-pink-400">
+                    <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200/60 dark:border-red-900/40 text-xs text-red-600 dark:text-red-400">
                       <span className="font-bold">Special Instruction:</span> {billData.notes}
                     </div>
                   )}
@@ -3032,7 +3040,7 @@ export default function RestaurantAdmin() {
                   <select
                     value={billModalPrintLayout}
                     onChange={(e) => setBillModalPrintLayout(e.target.value)}
-                    className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold focus:outline-none focus:border-fuchsia-500 ${isDark ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-white border-slate-200 text-slate-700'
+                    className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold focus:outline-none focus:border-blue-500 ${isDark ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-white border-slate-200 text-slate-700'
                       }`}
                   >
                     <option value="80mm">80mm Thermal Receipt</option>
@@ -3046,7 +3054,7 @@ export default function RestaurantAdmin() {
                   <button
                     type="button"
                     onClick={() => handlePrintBillFromModal(billData)}
-                    className="px-4 py-2.5 rounded-xl bg-fuchsia-500 hover:bg-fuchsia-600 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-fuchsia-500/20 cursor-pointer transition-all"
+                    className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20 cursor-pointer transition-all"
                   >
                     <FiPrinter className="text-sm" /> Print Receipt
                   </button>
@@ -3083,7 +3091,7 @@ export default function RestaurantAdmin() {
           <div className={`w-full max-w-md rounded-3xl border shadow-2xl overflow-hidden ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
             {/* Header */}
             <div className={`p-6 border-b flex justify-between items-center ${isDark ? 'border-slate-800 bg-slate-900/50' : 'border-slate-100 bg-slate-50'}`}>
-              <div className="flex items-center gap-2 text-pink-500">
+              <div className="flex items-center gap-2 text-red-500">
                 <FiAlertTriangle className="text-xl animate-bounce" />
                 <h3 className={`text-lg font-black font-display tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
                   Delete Order
@@ -3091,7 +3099,7 @@ export default function RestaurantAdmin() {
               </div>
               <button
                 onClick={() => setOrderToDelete(null)}
-                className={`p-2 rounded-xl transition-all cursor-pointer hover:text-pink-500 ${isDark ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-slate-100 text-slate-500'}`}
+                className={`p-2 rounded-xl transition-all cursor-pointer hover:text-red-500 ${isDark ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-slate-100 text-slate-500'}`}
               >
                 <FiX className="text-lg" />
               </button>
@@ -3103,9 +3111,9 @@ export default function RestaurantAdmin() {
                 Are you sure you want to permanently delete this order? This action cannot be undone.
               </p>
               <div className={`p-4 rounded-2xl border text-xs font-mono space-y-1 ${isDark ? 'bg-slate-950/40 border-slate-800 text-slate-400' : 'bg-slate-50 border-slate-200 text-slate-600'}`}>
-                <div><span className="font-bold text-fuchsia-500">Order ID:</span> {orderToDelete.id}</div>
-                <div><span className="font-bold text-fuchsia-500">Table/Source:</span> {orderToDelete.tableName || 'Table'}</div>
-                <div><span className="font-bold text-fuchsia-500">Amount:</span> ₹{(orderToDelete.grandTotal || orderToDelete.totalAmount || 0).toFixed(2)}</div>
+                <div><span className="font-bold text-blue-500">Order ID:</span> {orderToDelete.id}</div>
+                <div><span className="font-bold text-blue-500">Table/Source:</span> {orderToDelete.tableName || 'Table'}</div>
+                <div><span className="font-bold text-blue-500">Amount:</span> ₹{(orderToDelete.grandTotal || orderToDelete.totalAmount || 0).toFixed(2)}</div>
               </div>
             </div>
 
@@ -3122,7 +3130,7 @@ export default function RestaurantAdmin() {
               </button>
               <button
                 onClick={() => handleDeleteOrder(orderToDelete.id)}
-                className="px-4 py-2 bg-pink-600 hover:bg-pink-700 text-white font-bold rounded-xl text-sm transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl text-sm transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
               >
                 <FiTrash2 /> Delete Order
               </button>
@@ -3138,7 +3146,7 @@ export default function RestaurantAdmin() {
 
             {/* Header */}
             <div className={`p-6 border-b flex justify-between items-center ${isDark ? 'border-slate-800 bg-slate-900/50' : 'border-slate-100 bg-slate-50'}`}>
-              <div className="flex items-center gap-2 text-fuchsia-500">
+              <div className="flex items-center gap-2 text-blue-500">
                 <FiDownload className="text-xl animate-pulse" />
                 <h3 className={`text-lg font-black font-display tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
                   {exportStep === 1 ? 'Export Monthly Orders' : 'Export Completed'}
@@ -3150,7 +3158,7 @@ export default function RestaurantAdmin() {
                   setExportStep(1);
                   setSelectedExportMonth('');
                 }}
-                className={`p-2 rounded-xl transition-all cursor-pointer hover:text-fuchsia-500 ${isDark ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-slate-100 text-slate-500'}`}
+                className={`p-2 rounded-xl transition-all cursor-pointer hover:text-blue-500 ${isDark ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-slate-100 text-slate-500'}`}
               >
                 <FiX className="text-lg" />
               </button>
@@ -3166,7 +3174,7 @@ export default function RestaurantAdmin() {
                   <select
                     value={selectedExportMonth}
                     onChange={(e) => setSelectedExportMonth(e.target.value)}
-                    className={`w-full p-3.5 rounded-2xl border text-sm font-semibold tracking-wide focus:outline-none focus:border-fuchsia-500 transition-colors ${isDark
+                    className={`w-full p-3.5 rounded-2xl border text-sm font-semibold tracking-wide focus:outline-none focus:border-blue-500 transition-colors ${isDark
                         ? 'bg-slate-950 border-slate-800 text-slate-200'
                         : 'bg-slate-50 border-slate-200 text-slate-800'
                       }`}
@@ -3201,15 +3209,15 @@ export default function RestaurantAdmin() {
                           onClick={() => setExportFormats(prev => ({ ...prev, [fmt.key]: !prev[fmt.key] }))}
                           className={`p-4 rounded-2xl border flex flex-col items-center justify-center gap-2 transition-all cursor-pointer text-center group ${isSelected
                               ? isDark
-                                ? 'bg-fuchsia-500/10 border-fuchsia-500/50 text-fuchsia-400'
-                                : 'bg-fuchsia-50 border-fuchsia-200 text-fuchsia-700 font-bold'
+                                ? 'bg-blue-500/10 border-blue-500/50 text-blue-400'
+                                : 'bg-blue-50 border-blue-200 text-blue-700 font-bold'
                               : isDark
                                 ? 'bg-slate-950/40 border-slate-800 text-slate-400 hover:border-slate-700'
                                 : 'bg-slate-50/50 border-slate-100 text-slate-500 hover:border-slate-200'
                             }`}
                         >
                           <span className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black transition-colors ${isSelected
-                              ? 'bg-fuchsia-500 text-slate-950'
+                              ? 'bg-blue-600 text-white'
                               : isDark ? 'bg-slate-800 text-slate-500' : 'bg-slate-200 text-slate-500'
                             }`}>
                             {isSelected ? '✓' : ''}
@@ -3225,7 +3233,7 @@ export default function RestaurantAdmin() {
                 {selectedExportMonth && (
                   <div className={`p-4 rounded-2xl border flex items-center gap-3 text-xs ${isDark ? 'bg-slate-950/50 border-slate-800 text-slate-400' : 'bg-slate-50 border-slate-200 text-slate-600'
                     }`}>
-                    <FiAlertTriangle className="text-fuchsia-500 text-lg shrink-0" />
+                    <FiAlertTriangle className="text-blue-500 text-lg shrink-0" />
                     <span>
                       Found <strong>{getOrdersForMonth(selectedExportMonth).length}</strong> orders for the selected month.
                     </span>
@@ -3248,7 +3256,7 @@ export default function RestaurantAdmin() {
                     type="button"
                     disabled={!selectedExportMonth || (!exportFormats.pdf && !exportFormats.xlsx && !exportFormats.csv) || getOrdersForMonth(selectedExportMonth).length === 0 || isExporting}
                     onClick={handleExportFiles}
-                    className="px-5 py-2.5 rounded-xl text-sm font-bold shadow-md flex items-center gap-2 transition-all cursor-pointer text-slate-950 bg-fuchsia-500 hover:bg-fuchsia-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-5 py-2.5 rounded-xl text-sm font-bold shadow-md flex items-center gap-2 transition-all cursor-pointer text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isExporting ? 'Exporting...' : 'Export & Continue'}
                   </button>
@@ -3260,7 +3268,7 @@ export default function RestaurantAdmin() {
             {exportStep === 2 && (
               <div className="p-6 space-y-6">
                 <div className="flex flex-col items-center text-center space-y-3">
-                  <div className="w-16 h-16 rounded-full bg-violet-500/10 text-violet-500 flex items-center justify-center text-3xl">
+                  <div className="w-16 h-16 rounded-full bg-teal-500/10 text-teal-500 flex items-center justify-center text-3xl">
                     ✓
                   </div>
                   <div>
@@ -3273,22 +3281,22 @@ export default function RestaurantAdmin() {
                   </div>
                 </div>
 
-                <div className={`p-5 rounded-2xl border border-dashed space-y-3 ${isDark ? 'bg-pink-950/10 border-pink-500/20' : 'bg-pink-50/30 border-pink-500/10'
+                <div className={`p-5 rounded-2xl border border-dashed space-y-3 ${isDark ? 'bg-red-950/10 border-red-500/20' : 'bg-red-50/30 border-red-500/10'
                   }`}>
-                  <div className="flex items-start gap-2.5 text-pink-500">
+                  <div className="flex items-start gap-2.5 text-red-500">
                     <FiAlertTriangle className="text-lg shrink-0 mt-0.5" />
                     <div>
                       <h5 className="text-sm font-bold tracking-tight">Database Cleanup Option</h5>
-                      <p className={`text-xs mt-1 leading-relaxed ${isDark ? 'text-pink-400/80' : 'text-pink-700/80'}`}>
+                      <p className={`text-xs mt-1 leading-relaxed ${isDark ? 'text-red-400/80' : 'text-red-700/80'}`}>
                         Do you also want to permanently delete these orders from the database?
                       </p>
                     </div>
                   </div>
                   <div className={`p-3.5 rounded-xl border text-xs font-mono flex flex-col gap-1 ${isDark ? 'bg-slate-950/40 border-slate-800/80 text-slate-400' : 'bg-slate-50 border-slate-200/60 text-slate-600'
                     }`}>
-                    <div><span className="font-bold text-fuchsia-500">Selected Month:</span> {getExportMonthOptions().find(m => m.value === selectedExportMonth)?.label || selectedExportMonth}</div>
-                    <div><span className="font-bold text-fuchsia-500">Total Cleared:</span> {getOrdersForMonth(selectedExportMonth).length} Orders</div>
-                    <div className="text-[10px] text-pink-500 font-bold mt-1 uppercase">★ Action cannot be undone</div>
+                    <div><span className="font-bold text-blue-500">Selected Month:</span> {getExportMonthOptions().find(m => m.value === selectedExportMonth)?.label || selectedExportMonth}</div>
+                    <div><span className="font-bold text-blue-500">Total Cleared:</span> {getOrdersForMonth(selectedExportMonth).length} Orders</div>
+                    <div className="text-[10px] text-red-500 font-bold mt-1 uppercase">★ Action cannot be undone</div>
                   </div>
                 </div>
 
@@ -3311,7 +3319,7 @@ export default function RestaurantAdmin() {
                   <button
                     type="button"
                     onClick={handleDeleteMonthOrders}
-                    className="flex-1 px-5 py-3 bg-pink-600 hover:bg-pink-700 text-white font-bold rounded-xl text-sm transition-all shadow-md flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="flex-1 px-5 py-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl text-sm transition-all shadow-md flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <FiTrash2 /> Delete From Database
                   </button>
@@ -3328,7 +3336,7 @@ export default function RestaurantAdmin() {
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in">
           <div className={`w-full max-w-md rounded-2xl p-6 shadow-2xl border transition-all ${isDark ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
             }`}>
-            <div className="w-12 h-12 bg-fuchsia-500/10 border border-fuchsia-500/20 text-fuchsia-500 rounded-full flex items-center justify-center mb-4">
+            <div className="w-12 h-12 bg-blue-500/10 border border-blue-500/20 text-blue-500 rounded-full flex items-center justify-center mb-4">
               <FiAlertTriangle className="text-2xl animate-pulse" />
             </div>
             <h3 className={`text-lg font-bold font-display tracking-tight mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
@@ -3352,7 +3360,7 @@ export default function RestaurantAdmin() {
                   setDismissedRecommendation(true);
                   setIsChangePasswordOpen(true);
                 }}
-                className="px-4 py-2 rounded-xl bg-fuchsia-500 hover:bg-fuchsia-600 text-slate-950 font-bold text-xs cursor-pointer transition-all shadow-lg"
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs cursor-pointer transition-all shadow-lg"
               >
                 Change Password
               </button>
@@ -3411,13 +3419,13 @@ export default function RestaurantAdmin() {
               </div>
 
               {changePasswordError && (
-                <p className="text-xs text-pink-500 flex items-center gap-1 mt-1">
+                <p className="text-xs text-red-500 flex items-center gap-1 mt-1">
                   <FiAlertTriangle /> {changePasswordError}
                 </p>
               )}
 
               {changePasswordSuccess && (
-                <p className="text-xs text-violet-500 flex items-center gap-1 mt-1">
+                <p className="text-xs text-teal-500 flex items-center gap-1 mt-1">
                   <FiCheckCircle /> Password updated successfully.
                 </p>
               )}
@@ -3442,7 +3450,7 @@ export default function RestaurantAdmin() {
                 <button
                   type="submit"
                   disabled={isChangingPassword}
-                  className="px-4 py-2 rounded-xl bg-fuchsia-500 hover:bg-fuchsia-600 text-slate-950 font-bold text-xs cursor-pointer transition-all shadow-lg"
+                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs cursor-pointer transition-all shadow-lg"
                 >
                   {isChangingPassword ? 'Updating...' : 'Update Password'}
                 </button>

@@ -77,10 +77,10 @@ export default function Onboarding() {
       title: 'Super Admin Control Center',
       desc: 'Platform owner suite. Track global revenue, subscribe or suspend restaurant stores, check SaaS analytics, and manage subscription renewals.',
       icon: <FiTrendingUp className="text-2xl" />,
-      hover: 'hover:border-violet-500/50',
-      textAccent: 'text-violet-400',
-      bgAccent: 'bg-violet-500/10',
-      borderAccent: 'border-violet-500/20',
+      hover: 'hover:border-blue-500/50',
+      textAccent: 'text-blue-400',
+      bgAccent: 'bg-blue-500/10',
+      borderAccent: 'border-blue-500/20',
       cta: 'Access Control Center',
       path: '/super-admin'
     },
@@ -88,10 +88,10 @@ export default function Onboarding() {
       title: 'Restaurant Admin Dashboard',
       desc: 'Manage specific restaurant. Create and edit categories, items, tables, generate and download QR codes, configure taxes, logos, coupons, and orders.',
       icon: <FiLayout className="text-2xl" />,
-      hover: 'hover:border-fuchsia-500/50',
-      textAccent: 'text-fuchsia-400',
-      bgAccent: 'bg-fuchsia-500/10',
-      borderAccent: 'border-fuchsia-500/20',
+      hover: 'hover:border-teal-500/50',
+      textAccent: 'text-teal-400',
+      bgAccent: 'bg-teal-500/10',
+      borderAccent: 'border-teal-500/20',
       cta: 'Access Admin Console',
       path: '/admin'
     },
@@ -110,10 +110,10 @@ export default function Onboarding() {
       title: 'Help & Support Center',
       desc: 'Got questions or need technical help? Access our direct support channels, view helpful setup tips, and find answers to frequently asked questions.',
       icon: <FiHelpCircle className="text-2xl" />,
-      hover: 'hover:border-pink-500/50',
-      textAccent: 'text-pink-400',
-      bgAccent: 'bg-pink-500/10',
-      borderAccent: 'border-pink-500/20',
+      hover: 'hover:border-teal-500/50',
+      textAccent: 'text-teal-400',
+      bgAccent: 'bg-teal-500/10',
+      borderAccent: 'border-teal-500/20',
       cta: 'Open Support Center',
       path: '/support'
     }
@@ -132,15 +132,15 @@ export default function Onboarding() {
       </div>
 
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className={`absolute top-[-20%] left-[-10%] w-[60%] h-[60%] rounded-full ${isDark ? 'bg-violet-600/20' : 'bg-violet-400/20'} blur-[140px]`} />
-        <div className={`absolute top-[30%] right-[-15%] w-[50%] h-[50%] rounded-full ${isDark ? 'bg-fuchsia-600/15' : 'bg-fuchsia-400/15'} blur-[140px]`} />
+        <div className={`absolute top-[-20%] left-[-10%] w-[60%] h-[60%] rounded-full ${isDark ? 'bg-blue-600/20' : 'bg-blue-400/20'} blur-[140px]`} />
+        <div className={`absolute top-[30%] right-[-15%] w-[50%] h-[50%] rounded-full ${isDark ? 'bg-teal-600/15' : 'bg-teal-400/15'} blur-[140px]`} />
         <div className={`absolute bottom-[-20%] left-[20%] w-[50%] h-[50%] rounded-full ${isDark ? 'bg-cyan-600/15' : 'bg-cyan-400/15'} blur-[140px]`} />
       </div>
 
       <div className="w-full max-w-6xl mx-auto z-10 px-6 py-12 flex-1 flex flex-col">
         <header className="flex items-center justify-between mb-12">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-violet-500 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-violet-500/30">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-700 to-blue-600 flex items-center justify-center shadow-lg shadow-blue-500/30">
               <FiGrid className="text-white text-xl" />
             </div>
             <div>
@@ -155,12 +155,12 @@ export default function Onboarding() {
         </header>
 
         <section className="text-center mb-14">
-          <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full ${isDark ? 'bg-violet-500/10 border-violet-500/20 text-violet-300' : 'bg-violet-500/10 border-violet-500/20 text-violet-600'} border font-display text-sm font-semibold mb-6 animate-fade-in`}>
+          <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full ${isDark ? 'bg-blue-500/10 border-blue-500/20 text-blue-300' : 'bg-blue-500/10 border-blue-500/20 text-blue-600'} border font-display text-sm font-semibold mb-6 animate-fade-in`}>
             <FiZap className="text-sm" />
             Next-generation contactless dining
           </div>
           <h1 className="text-5xl md:text-7xl font-extrabold font-display tracking-tight mb-5 leading-[1.05]">
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-violet-400 via-fuchsia-400 to-cyan-400">
+            <span className="gradient-text">
               MenuMate
             </span>
           </h1>
@@ -205,7 +205,7 @@ export default function Onboarding() {
                 value={selectedRest}
                 onChange={handleRestChange}
                 disabled={loading}
-                className={`flex-1 rounded-xl px-3 py-2.5 text-sm ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'} border focus:outline-none focus:ring-2 focus:ring-violet-500/40`}
+                className={`flex-1 rounded-xl px-3 py-2.5 text-sm ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'} border focus:outline-none focus:ring-2 focus:ring-blue-500/40`}
               >
                 {restaurants.length === 0 && <option value="">No restaurants</option>}
                 {restaurants.map((r) => (
@@ -216,7 +216,7 @@ export default function Onboarding() {
                 value={selectedTable}
                 onChange={(e) => setSelectedTable(e.target.value)}
                 disabled={loading || tables.length === 0}
-                className={`flex-1 rounded-xl px-3 py-2.5 text-sm ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'} border focus:outline-none focus:ring-2 focus:ring-violet-500/40`}
+                className={`flex-1 rounded-xl px-3 py-2.5 text-sm ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300 text-slate-900'} border focus:outline-none focus:ring-2 focus:ring-blue-500/40`}
               >
                 {tables.length === 0 && <option value="">No tables</option>}
                 {tables.map((t) => (
@@ -226,7 +226,7 @@ export default function Onboarding() {
               <button
                 onClick={handleLaunchCustomer}
                 disabled={!selectedRest || !selectedTable}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white text-sm font-semibold shadow-lg shadow-violet-500/30 hover:shadow-violet-500/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-700 to-blue-600 text-white text-sm font-semibold shadow-lg shadow-blue-500/30 hover:shadow-blue-500/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
               >
                 Launch <FiShoppingBag className="inline ml-1" />
               </button>

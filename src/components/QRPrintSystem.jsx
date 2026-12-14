@@ -1,3 +1,4 @@
+import { useQrCode } from './QrImage.jsx';
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   FiPrinter, 
@@ -17,12 +18,11 @@ export default function QRPrintSystem({ isOpen, onClose, table, restaurant, isDa
   
   // Scannable link for the table (table may be null when modal closed)
   const scanLink = `${window.location.origin}/customer?r=${restaurant?.id}&t=${table?.id ?? ''}`;
-  // QR image from reliable public API
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(scanLink)}`;
+  const qrUrl = useQrCode(scanLink);
 
   // Print system customization states
-  const [selectedTemplate, setSelectedTemplate] = useState('modern'); // 'modern' | 'vintage' | 'indigo' | 'minimalist'
-  const [accentColor, setAccentColor] = useState('#10b981'); // default violet
+  const [selectedTemplate, setSelectedTemplate] = useState('modern'); // 'modern' | 'vintage' | 'navy' | 'minimalist'
+  const [accentColor, setAccentColor] = useState('#125ec8'); // default blue
   const [primaryText, setPrimaryText] = useState('Scan to View Menu');
   const [secondaryText, setSecondaryText] = useState('Scan • Order • Enjoy');
   const [cardSize, setCardSize] = useState('a6'); // 'a6' | 'a5' | 'compact'
@@ -32,10 +32,10 @@ export default function QRPrintSystem({ isOpen, onClose, table, restaurant, isDa
 
   // Preset accent colors
   const colorPresets = [
-    { name: 'Violet', hex: '#8b5cf6' },
-    { name: 'Fuchsia', hex: '#d946ef' },
-    { name: 'Royal Indigo', hex: '#6366f1' },
-    { name: 'Rose Red', hex: '#f43f5e' },
+    { name: 'Ocean Blue', hex: '#125ec8' },
+    { name: 'Teal', hex: '#087e78' },
+    { name: 'Deep Navy', hex: '#102c4c' },
+    { name: 'Amber', hex: '#b45309' },
     { name: 'Classic Slate', hex: '#475569' },
     { name: 'Deep Black', hex: '#000000' }
   ];
@@ -43,11 +43,11 @@ export default function QRPrintSystem({ isOpen, onClose, table, restaurant, isDa
   // Set default accent colors based on selected templates
   useEffect(() => {
     if (selectedTemplate === 'vintage') {
-      setAccentColor('#d946ef'); // Fuchsia
-    } else if (selectedTemplate === 'indigo') {
-      setAccentColor('#6366f1'); // Indigo
+      setAccentColor('#087e78'); // Teal
+    } else if (selectedTemplate === 'navy') {
+      setAccentColor('#102c4c'); // Navy
     } else if (selectedTemplate === 'modern') {
-      setAccentColor('#8b5cf6'); // Violet
+      setAccentColor('#125ec8'); // Ocean Blue
     } else if (selectedTemplate === 'minimalist') {
       setAccentColor('#000000'); // Black
     }
@@ -65,11 +65,11 @@ export default function QRPrintSystem({ isOpen, onClose, table, restaurant, isDa
           borderColor: accentColor,
           textColor: '#1e293b'
         };
-      case 'indigo':
+      case 'navy':
         return {
           fontFamily: 'system-ui, sans-serif',
           borderColor: accentColor,
-          textColor: '#1e1b4b'
+          textColor: '#102c4c'
         };
       case 'minimalist':
         return {
@@ -382,8 +382,6 @@ export default function QRPrintSystem({ isOpen, onClose, table, restaurant, isDa
 
     // 4. Load & draw QR Code image with anonymous CORS setup
     const qrImg = new Image();
-    qrImg.crossOrigin = 'anonymous';
-    qrImg.src = qrUrl;
 
     qrImg.onload = () => {
       // Draw outer box for QR
@@ -433,6 +431,7 @@ export default function QRPrintSystem({ isOpen, onClose, table, restaurant, isDa
       setIsGenerating(false);
       setNotice('Could not load QR code image for PNG generation. Please try again.');
     };
+    qrImg.src = qrUrl;
   };
 
   // Helper rounded rectangle generator for 2D canvas context
@@ -481,7 +480,7 @@ export default function QRPrintSystem({ isOpen, onClose, table, restaurant, isDa
         }`}>
           <div className="space-y-6">
             <div>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-fuchsia-500/10 text-fuchsia-500 border border-fuchsia-500/20 mb-3">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-blue-500 border border-blue-500/20 mb-3">
                 🖨 Premium Print System
               </div>
               <h3 className="text-2xl font-bold font-display tracking-tight">QR Design Studio</h3>
@@ -497,9 +496,9 @@ export default function QRPrintSystem({ isOpen, onClose, table, restaurant, isDa
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  { id: 'modern', name: 'Violet Modern' },
-                  { id: 'vintage', name: 'Vintage Gold' },
-                  { id: 'indigo', name: 'Royal Indigo' },
+                  { id: 'modern', name: 'Ocean Blue Modern' },
+                  { id: 'vintage', name: 'Vintage Teal' },
+                  { id: 'navy', name: 'Deep Navy' },
                   { id: 'minimalist', name: 'Minimalist Black' }
                 ].map(tpl => (
                   <button
@@ -507,7 +506,7 @@ export default function QRPrintSystem({ isOpen, onClose, table, restaurant, isDa
                     onClick={() => setSelectedTemplate(tpl.id)}
                     className={`p-3 rounded-xl border text-xs font-bold transition-all text-left flex items-center justify-between ${
                       selectedTemplate === tpl.id
-                        ? 'border-fuchsia-500 bg-fuchsia-500/5 text-fuchsia-500'
+                        ? 'border-blue-500 bg-blue-500/5 text-blue-500'
                         : isDark ? 'border-slate-800 hover:border-slate-700 bg-slate-950/30' : 'border-slate-200 hover:border-slate-300 bg-slate-50/50'
                     }`}
                   >
@@ -531,7 +530,7 @@ export default function QRPrintSystem({ isOpen, onClose, table, restaurant, isDa
                     style={{ backgroundColor: preset.hex }}
                     className={`w-7 h-7 rounded-full border-2 transition-transform active:scale-95 flex items-center justify-center ${
                       accentColor === preset.hex 
-                        ? 'border-white ring-2 ring-fuchsia-500 scale-110' 
+                        ? 'border-white ring-2 ring-blue-500 scale-110'
                         : 'border-transparent hover:scale-105'
                     }`}
                     title={preset.name}
@@ -555,7 +554,7 @@ export default function QRPrintSystem({ isOpen, onClose, table, restaurant, isDa
                   value={primaryText} 
                   onChange={(e) => setPrimaryText(e.target.value)}
                   placeholder="Primary Text"
-                  className={`w-full text-xs rounded-xl border px-3 py-2 focus:outline-none focus:border-fuchsia-500 ${
+                  className={`w-full text-xs rounded-xl border px-3 py-2 focus:outline-none focus:border-blue-500 ${
                     isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-slate-50 border-slate-200'
                   }`}
                 />
@@ -564,7 +563,7 @@ export default function QRPrintSystem({ isOpen, onClose, table, restaurant, isDa
                   value={secondaryText} 
                   onChange={(e) => setSecondaryText(e.target.value)}
                   placeholder="Secondary Subtext"
-                  className={`w-full text-xs rounded-xl border px-3 py-2 focus:outline-none focus:border-fuchsia-500 ${
+                  className={`w-full text-xs rounded-xl border px-3 py-2 focus:outline-none focus:border-blue-500 ${
                     isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-slate-50 border-slate-200'
                   }`}
                 />
@@ -576,7 +575,7 @@ export default function QRPrintSystem({ isOpen, onClose, table, restaurant, isDa
                 <button 
                   onClick={() => setShowLogo(!showLogo)}
                   className={`w-10 h-6 rounded-full p-1 transition-colors ${
-                    showLogo ? 'bg-fuchsia-500' : 'bg-slate-700'
+                    showLogo ? 'bg-blue-500' : 'bg-slate-700'
                   }`}
                 >
                   <div className={`w-4 h-4 rounded-full bg-white transition-transform ${
@@ -602,7 +601,7 @@ export default function QRPrintSystem({ isOpen, onClose, table, restaurant, isDa
                     onClick={() => setCardSize(sz.id)}
                     className={`flex-1 p-2 rounded-xl border text-center transition-all ${
                       cardSize === sz.id
-                        ? 'border-fuchsia-500 bg-fuchsia-500/5 text-fuchsia-500'
+                        ? 'border-blue-500 bg-blue-500/5 text-blue-500'
                         : isDark ? 'border-slate-800 hover:border-slate-700 text-slate-400 bg-slate-950/20' : 'border-slate-200 hover:border-slate-300 text-slate-600 bg-slate-50'
                     }`}
                   >
@@ -617,7 +616,7 @@ export default function QRPrintSystem({ isOpen, onClose, table, restaurant, isDa
           {/* Bottom Action Section */}
           <div className="pt-6 border-t border-slate-800/10 mt-6 space-y-3">
             {notice && (
-              <div className="p-3 rounded-xl text-[11px] bg-fuchsia-500/10 text-fuchsia-500 border border-fuchsia-500/20 flex gap-1.5 items-start">
+              <div className="p-3 rounded-xl text-[11px] bg-blue-500/10 text-blue-500 border border-blue-500/20 flex gap-1.5 items-start">
                 <FiInfo className="text-xs shrink-0 mt-0.5" />
                 <span>{notice}</span>
               </div>
@@ -625,15 +624,15 @@ export default function QRPrintSystem({ isOpen, onClose, table, restaurant, isDa
             
             <div className="flex flex-col gap-2">
               <button 
-                onClick={handlePrint}
-                className="w-full bg-fuchsia-500 hover:bg-fuchsia-600 active:bg-fuchsia-700 text-slate-950 font-bold py-3 px-4 rounded-xl text-sm transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg"
+                onClick={handlePrint} disabled={!qrUrl}
+                className="w-full bg-blue-600 hover:bg-blue-700 active:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl text-sm transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg"
               >
                 <FiPrinter className="text-base" /> Print Table Stand
               </button>
 
               <div className="grid grid-cols-2 gap-2">
                 <button 
-                  onClick={handleDownloadPDF}
+                  onClick={handleDownloadPDF} disabled={!qrUrl}
                   className={`py-2 px-3 rounded-xl font-bold text-xs transition-colors border flex items-center justify-center gap-1.5 ${
                     isDark ? 'border-slate-800 hover:bg-slate-800/60 text-slate-300 bg-slate-950/20' : 'border-slate-200 hover:bg-slate-50 text-slate-600'
                   }`}
@@ -642,7 +641,7 @@ export default function QRPrintSystem({ isOpen, onClose, table, restaurant, isDa
                 </button>
                 <button 
                   onClick={handleDownloadPNG}
-                  disabled={isGenerating}
+                  disabled={isGenerating || !qrUrl}
                   className={`py-2 px-3 rounded-xl font-bold text-xs transition-colors border flex items-center justify-center gap-1.5 disabled:opacity-50 ${
                     isDark ? 'border-slate-800 hover:bg-slate-800/60 text-slate-300 bg-slate-950/20' : 'border-slate-200 hover:bg-slate-50 text-slate-600'
                   }`}

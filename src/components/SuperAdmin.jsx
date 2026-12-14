@@ -1,3 +1,4 @@
+import { imageFallback } from '../utils/imageFallback.js';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
@@ -26,6 +27,7 @@ import {
   FiLayers
 } from 'react-icons/fi';
 import { 
+  seedDatabaseIfEmpty,
   getRestaurants, 
   createRestaurant, 
   deleteRestaurant, 
@@ -37,7 +39,7 @@ import {
 } from '../dbService.js';
 import { doc, setDoc, getDoc, collection, query, where, getDocs, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase.js';
-import { useAuth } from './AuthProvider.jsx';
+import { AuthProvider, useAuth } from './AuthProvider.jsx';
 import { useTheme } from '../contexts/ThemeContext.jsx';
 import ImageUploader from './ImageUploader.jsx';
 
@@ -54,7 +56,11 @@ function ThemeToggle() {
   );
 }
 
-export default function SuperAdmin() {
+export default function SuperAdminRoute() {
+  return <AuthProvider><SuperAdmin /></AuthProvider>;
+}
+
+function SuperAdmin() {
   const navigate = useNavigate();
   const { user, userRole, signInWithEmail, signUpWithEmail, logOut, loading: authLoading } = useAuth();
   const { theme } = useTheme();
@@ -79,7 +85,7 @@ export default function SuperAdmin() {
     name: '',
     description: '',
     logoUrl: '',
-    themeColor: '#10b981',
+    themeColor: '#123b63',
     taxRate: 8,
     planId: '',
     kdsLimit: '2',
@@ -158,7 +164,12 @@ export default function SuperAdmin() {
       try {
         // Step 1: Read system/settings
         const systemSettingsRef = doc(db, 'system', 'settings');
-        const systemSettingsSnap = await getDoc(systemSettingsRef);
+        let systemSettingsSnap = await getDoc(systemSettingsRef);
+        // Bootstrap a new installation on first registration, off the QR path.
+        if (!systemSettingsSnap.exists()) {
+          await seedDatabaseIfEmpty();
+          systemSettingsSnap = await getDoc(systemSettingsRef);
+        }
         
         if (!systemSettingsSnap.exists()) {
           setAuthError('Unable to verify Security Key. Please try again.');
@@ -257,7 +268,7 @@ export default function SuperAdmin() {
   };
 
   const resetRestaurantForm = () => {
-    setNewRest({ id: '', name: '', description: '', logoUrl: '', themeColor: '#10b981', taxRate: 8, planId: '', kdsLimit: '2', address: '', contact: '' });
+    setNewRest({ id: '', name: '', description: '', logoUrl: '', themeColor: '#123b63', taxRate: 8, planId: '', kdsLimit: '2', address: '', contact: '' });
     setAdminEmail('');
     setAdminPassword('');
     setAdminMobile('');
@@ -503,7 +514,7 @@ export default function SuperAdmin() {
   }, 0);
 
   // ── Shared input style ────────────────────────
-  const inputCls = `w-full themed-input border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-violet-500 transition-colors`;
+  const inputCls = `w-full themed-input border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500 transition-colors`;
   const labelCls = `block text-xs font-semibold themed-muted uppercase tracking-wider mb-1`;
 
   // ═══════════════════════════════════════════════
@@ -522,7 +533,7 @@ export default function SuperAdmin() {
             <button onClick={() => navigate('/')} className={`${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-400 hover:text-slate-800'} transition-colors`}>
               <FiArrowLeft className="text-xl" />
             </button>
-            <span className="text-violet-400 text-xs font-semibold uppercase tracking-widest bg-violet-500/10 px-2.5 py-1 rounded">
+            <span className="text-blue-400 text-xs font-semibold uppercase tracking-widest bg-blue-500/10 px-2.5 py-1 rounded">
               Super Admin Gate
             </span>
           </div>
@@ -542,7 +553,7 @@ export default function SuperAdmin() {
                 <input 
                   type="email" value={email} onChange={(e) => setEmail(e.target.value)}
                   placeholder="admin@MenuMate.in"
-                  className={`w-full ${isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'} border rounded-xl py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:border-violet-500 transition-colors`}
+                  className={`w-full ${isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'} border rounded-xl py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:border-blue-500 transition-colors`}
                   required
                 />
               </div>
@@ -554,7 +565,7 @@ export default function SuperAdmin() {
                 <input 
                   type="password" value={password} onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className={`w-full ${isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'} border rounded-xl py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:border-violet-500 transition-colors`}
+                  className={`w-full ${isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'} border rounded-xl py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:border-blue-500 transition-colors`}
                   required
                 />
               </div>
@@ -567,23 +578,23 @@ export default function SuperAdmin() {
                   <input 
                     type="password" value={securityKey} onChange={(e) => setSecurityKey(e.target.value)}
                     placeholder="Enter Security Key"
-                    className={`w-full ${isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'} border rounded-xl py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:border-violet-500 transition-colors`}
+                    className={`w-full ${isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'} border rounded-xl py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:border-blue-500 transition-colors`}
                     required
                   />
                 </div>
               </div>
             )}
-            {authError && <p className="text-xs text-pink-400 mt-2 flex items-center gap-1"><FiAlertTriangle /> {authError}</p>}
+            {authError && <p className="text-xs text-red-400 mt-2 flex items-center gap-1"><FiAlertTriangle /> {authError}</p>}
             <button 
               type="submit" disabled={authLoading}
-              className="w-full bg-violet-500 hover:bg-violet-600 active:bg-violet-700 py-3 rounded-xl font-semibold text-sm shadow-lg transition-all cursor-pointer text-slate-950 flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full bg-blue-600 hover:bg-blue-700 active:bg-blue-700 py-3 rounded-xl font-semibold text-sm shadow-lg transition-all cursor-pointer text-white flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {authLoading ? (<><div className="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" /><span>Processing...</span></>) : (isSignUp ? 'Register Master Admin' : 'Verify Credentials')}
             </button>
           </form>
 
           <div className="mt-4 text-center">
-            <button onClick={() => { setIsSignUp(!isSignUp); setAuthError(''); setSecurityKey(''); }} className="text-xs text-violet-400 hover:underline">
+            <button onClick={() => { setIsSignUp(!isSignUp); setAuthError(''); setSecurityKey(''); }} className="text-xs text-blue-400 hover:underline">
               {isSignUp ? 'Already have an admin account? Sign In' : 'Need to register a master account? Sign Up'}
             </button>
           </div>
@@ -600,7 +611,7 @@ export default function SuperAdmin() {
     return (
       <div className={`min-h-screen ${isDark ? 'bg-slate-950 text-white' : 'bg-slate-100 text-slate-900'} font-sans flex items-center justify-center p-4`}>
         <div className={`w-full max-w-md p-8 rounded-2xl border shadow-2xl text-center ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-          <FiAlertTriangle className="text-fuchsia-400 text-5xl mx-auto mb-4 animate-bounce" />
+          <FiAlertTriangle className="text-teal-400 text-5xl mx-auto mb-4 animate-bounce" />
           <h2 className="text-2xl font-bold font-display tracking-tight mb-2">Access Denied</h2>
           <p className={`text-sm font-light mb-6 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
             Your current account ({user.email}) does not have permission to view the Super Admin Control Center.
@@ -628,10 +639,10 @@ export default function SuperAdmin() {
       <aside className={`w-full md:w-64 p-6 flex flex-col justify-between shrink-0 border-r ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
         <div>
           <div className="flex items-center gap-3 mb-8">
-            <div className="w-8 h-8 rounded bg-violet-500 flex items-center justify-center font-bold text-slate-950 text-lg">TT</div>
+            <div className="w-8 h-8 rounded bg-blue-600 flex items-center justify-center font-bold text-white text-lg">TT</div>
             <div>
               <h2 className="font-bold font-display text-sm tracking-wide">MenuMate SaaS</h2>
-              <p className="text-[10px] text-violet-400">Master Console</p>
+              <p className="text-[10px] text-blue-400">Master Console</p>
             </div>
           </div>
 
@@ -646,7 +657,7 @@ export default function SuperAdmin() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-all text-left cursor-pointer ${
                   activeTab === tab.id
-                    ? 'bg-violet-500/10 text-violet-400'
+                    ? 'bg-blue-500/10 text-blue-400'
                     : isDark ? 'text-slate-400 hover:text-white hover:bg-slate-800/50' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
                 }`}
               >
@@ -663,7 +674,7 @@ export default function SuperAdmin() {
         <div className={`border-t pt-4 mt-6 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
           <div className={`flex items-center justify-between text-xs mb-3 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
             <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-violet-400 animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-blue-400 animate-pulse" />
               <span className="truncate max-w-[130px]">{user.email}</span>
             </div>
             <ThemeToggle />
@@ -685,7 +696,7 @@ export default function SuperAdmin() {
                 <h1 className="text-3xl font-bold font-display tracking-tight">SaaS Command Center</h1>
                 <p className={`text-sm font-light mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Deploy, inspect, suspend, and renew restaurant storefront subscriptions.</p>
               </div>
-              <button onClick={() => { resetRestaurantForm(); setIsModalOpen(true); }} className="px-4 py-2.5 bg-violet-500 hover:bg-violet-600 text-slate-950 font-bold rounded-xl text-sm transition-all shadow-lg flex items-center gap-1.5 cursor-pointer">
+              <button onClick={() => { resetRestaurantForm(); setIsModalOpen(true); }} className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm transition-all shadow-lg flex items-center gap-1.5 cursor-pointer">
                 <FiPlus /> Deploy New Restaurant
               </button>
             </header>
@@ -693,10 +704,10 @@ export default function SuperAdmin() {
             {/* Stats Grid */}
             <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               {[
-                { label: 'Active Subscribers', value: `${activeSubs} / ${restaurants.length}`, sub: 'Active restaurant clients', icon: <FiCheckCircle />, color: 'text-violet-400', bg: 'bg-violet-500/10' },
-                { label: 'Estimated MRR', value: INR(mrr), sub: 'Monthly Recurring Revenue', icon: '₹', color: 'text-fuchsia-400', bg: 'bg-fuchsia-500/10' },
+                { label: 'Active Subscribers', value: `${activeSubs} / ${restaurants.length}`, sub: 'Active restaurant clients', icon: <FiCheckCircle />, color: 'text-blue-400', bg: 'bg-blue-500/10' },
+                { label: 'Estimated MRR', value: INR(mrr), sub: 'Monthly Recurring Revenue', icon: '₹', color: 'text-teal-400', bg: 'bg-teal-500/10' },
                 { label: 'Platform Commission', value: `${commissionRate}%`, sub: 'Per processed QR transaction', icon: <FiActivity />, color: 'text-cyan-400', bg: 'bg-cyan-500/10' },
-                { label: 'Total Plans', value: `${plans.filter(p => p.isActive).length} Active`, sub: `${plans.length} total plans created`, icon: <FiLayers />, color: 'text-purple-400', bg: 'bg-purple-500/10' },
+                { label: 'Total Plans', value: `${plans.filter(p => p.isActive).length} Active`, sub: `${plans.length} total plans created`, icon: <FiLayers />, color: 'text-blue-400', bg: 'bg-blue-500/10' },
               ].map(stat => (
                 <div key={stat.label} className={`p-6 rounded-2xl border shadow-xl ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
                   <div className="flex justify-between items-center mb-4">
@@ -717,7 +728,7 @@ export default function SuperAdmin() {
               </div>
               {loading ? (
                 <div className="p-12 text-center text-sm">
-                  <FiRefreshCw className="animate-spin text-violet-400 text-2xl mx-auto mb-3" />
+                  <FiRefreshCw className="animate-spin text-blue-400 text-2xl mx-auto mb-3" />
                   <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Loading restaurant data...</span>
                 </div>
               ) : (
@@ -742,7 +753,7 @@ export default function SuperAdmin() {
                           <tr key={rest.id} className={`transition-colors ${isDark ? 'hover:bg-slate-800/40' : 'hover:bg-slate-50'}`}>
                             <td className="px-6 py-4">
                               <div className="flex items-center gap-3">
-                                <img src={rest.logoUrl || "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&q=80&w=200"} alt={rest.name} className={`w-10 h-10 rounded-lg object-cover ${isDark ? 'bg-slate-800' : 'bg-slate-100'}`} onError={(e) => { e.target.src = "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&q=80&w=200" }} />
+                                <img loading="lazy" decoding="async" src={rest.logoUrl || "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&q=80&w=200"} alt={rest.name} className={`w-10 h-10 rounded-lg object-cover ${isDark ? 'bg-slate-800' : 'bg-slate-100'}`} onError={imageFallback("https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&q=80&w=200")} />
                                 <div>
                                   <div className={`font-bold text-sm ${isDark ? 'text-white' : 'text-slate-900'}`}>{rest.name}</div>
                                   <div className={`text-xs max-w-xs truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{rest.description}</div>
@@ -757,7 +768,7 @@ export default function SuperAdmin() {
                               <select
                                 value={rest.planId || ''}
                                 onChange={(e) => handleAssignPlan(rest.id, e.target.value)}
-                                className={`text-xs rounded-lg px-2 py-1.5 border focus:outline-none focus:border-violet-500 ${isDark ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-700'}`}
+                                className={`text-xs rounded-lg px-2 py-1.5 border focus:outline-none focus:border-blue-500 ${isDark ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-700'}`}
                               >
                                 <option value="">No Plan</option>
                                 {plans.filter(p => p.isActive).map(p => (
@@ -770,12 +781,12 @@ export default function SuperAdmin() {
                             </td>
                             <td className={`px-6 py-4 font-mono text-xs ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>{rest.subscriptionExpiry}</td>
                             <td className="px-6 py-4">
-                              <span className={`inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full font-bold uppercase ${rest.status === 'active' ? 'bg-violet-500/10 text-violet-400 border border-violet-500/20' : 'bg-pink-500/10 text-pink-400 border border-pink-500/20'}`}>
+                              <span className={`inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full font-bold uppercase ${rest.status === 'active' ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20' : 'bg-red-500/10 text-red-400 border border-red-500/20'}`}>
                                 {rest.status === 'active' ? <FiCheckCircle /> : <FiXCircle />} {rest.status}
                               </span>
                             </td>
                             <td className="px-6 py-4">
-                              <span className={`inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full font-bold uppercase ${rest.subscriptionStatus === 'active' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20' : 'bg-fuchsia-500/10 text-fuchsia-400 border border-fuchsia-500/20'}`}>
+                              <span className={`inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full font-bold uppercase ${rest.subscriptionStatus === 'active' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20' : 'bg-teal-500/10 text-teal-400 border border-teal-500/20'}`}>
                                 {rest.subscriptionStatus === 'active' ? 'Active' : 'Expired'}
                               </span>
                             </td>
@@ -784,13 +795,13 @@ export default function SuperAdmin() {
                                 <button onClick={() => handleSuspendClick(rest.id, rest.status)} className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-all cursor-pointer ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700/50' : 'bg-slate-100 hover:bg-slate-200 text-slate-600 border-slate-200'}`}>
                                   {rest.status === 'active' ? 'Suspend' : 'Unsuspend'}
                                 </button>
-                                <button onClick={() => handleRenew(rest.id)} className="px-2.5 py-1.5 rounded-lg bg-violet-500/10 hover:bg-violet-500/20 text-xs text-violet-400 transition-all font-medium border border-violet-500/20 cursor-pointer">
+                                <button onClick={() => handleRenew(rest.id)} className="px-2.5 py-1.5 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-xs text-blue-400 transition-all font-medium border border-blue-500/20 cursor-pointer">
                                   Renew
                                 </button>
-                                <button onClick={() => handleResetPasswordClick(rest)} className="px-2.5 py-1.5 rounded-lg bg-fuchsia-500/10 hover:bg-fuchsia-500/20 text-xs text-fuchsia-500 hover:text-fuchsia-400 transition-all font-medium border border-fuchsia-500/20 cursor-pointer">
+                                <button onClick={() => handleResetPasswordClick(rest)} className="px-2.5 py-1.5 rounded-lg bg-teal-500/10 hover:bg-teal-500/20 text-xs text-teal-500 hover:text-teal-400 transition-all font-medium border border-teal-500/20 cursor-pointer">
                                   Reset Password
                                 </button>
-                                <button onClick={() => handleDelete(rest.id)} className="px-2.5 py-1.5 rounded-lg bg-pink-500/10 hover:bg-pink-500/20 text-xs text-pink-400 transition-all font-medium border border-pink-500/20 cursor-pointer">
+                                <button onClick={() => handleDelete(rest.id)} className="px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-xs text-red-400 transition-all font-medium border border-red-500/20 cursor-pointer">
                                   <FiTrash2 />
                                 </button>
                               </div>
@@ -817,7 +828,7 @@ export default function SuperAdmin() {
                 <h1 className="text-3xl font-bold font-display tracking-tight">Subscription Plans</h1>
                 <p className={`text-sm font-light mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Create, edit, and manage all subscription tiers. Assign plans to restaurants dynamically.</p>
               </div>
-              <button onClick={openCreatePlan} className="px-4 py-2.5 bg-violet-500 hover:bg-violet-600 text-slate-950 font-bold rounded-xl text-sm transition-all shadow-lg flex items-center gap-1.5 cursor-pointer">
+              <button onClick={openCreatePlan} className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm transition-all shadow-lg flex items-center gap-1.5 cursor-pointer">
                 <FiPlus /> Create New Plan
               </button>
             </header>
@@ -829,7 +840,7 @@ export default function SuperAdmin() {
                     <div className="flex justify-between items-start">
                       <div>
                         <h3 className={`font-bold text-lg font-display ${isDark ? 'text-white' : 'text-slate-900'}`}>{plan.name}</h3>
-                        <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${plan.isActive ? 'bg-violet-500/10 text-violet-400' : 'bg-slate-500/10 text-slate-400'}`}>
+                        <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${plan.isActive ? 'bg-blue-500/10 text-blue-400' : 'bg-slate-500/10 text-slate-400'}`}>
                           {plan.isActive ? 'Active' : 'Disabled'}
                         </span>
                       </div>
@@ -849,7 +860,7 @@ export default function SuperAdmin() {
                       <div className="space-y-1">
                         {plan.features.map((f, i) => (
                           <div key={i} className="flex items-center gap-1.5 text-xs">
-                            <FiCheckCircle className="text-violet-400 shrink-0" />
+                            <FiCheckCircle className="text-blue-400 shrink-0" />
                             <span className={isDark ? 'text-slate-300' : 'text-slate-600'}>{f}</span>
                           </div>
                         ))}
@@ -865,11 +876,11 @@ export default function SuperAdmin() {
                     <button onClick={() => openEditPlan(plan)} className={`flex-1 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1 cursor-pointer transition-all ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-200' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}>
                       <FiEdit3 /> Edit
                     </button>
-                    <button onClick={() => handleTogglePlan(plan)} className={`flex-1 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1 cursor-pointer transition-all ${plan.isActive ? 'bg-fuchsia-500/10 text-fuchsia-400 border border-fuchsia-500/20 hover:bg-fuchsia-500/20' : 'bg-violet-500/10 text-violet-400 border border-violet-500/20 hover:bg-violet-500/20'}`}>
+                    <button onClick={() => handleTogglePlan(plan)} className={`flex-1 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1 cursor-pointer transition-all ${plan.isActive ? 'bg-teal-500/10 text-teal-400 border border-teal-500/20 hover:bg-teal-500/20' : 'bg-blue-500/10 text-blue-400 border border-blue-500/20 hover:bg-blue-500/20'}`}>
                       {plan.isActive ? <FiToggleRight /> : <FiToggleLeft />}
                       {plan.isActive ? 'Disable' : 'Enable'}
                     </button>
-                    <button onClick={() => handleDeletePlan(plan.id)} className="p-1.5 rounded-lg bg-pink-500/10 hover:bg-pink-500/20 text-pink-400 transition-all border border-pink-500/20 cursor-pointer">
+                    <button onClick={() => handleDeletePlan(plan.id)} className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 transition-all border border-red-500/20 cursor-pointer">
                       <FiTrash2 />
                     </button>
                   </div>
@@ -896,22 +907,22 @@ export default function SuperAdmin() {
 
             <form onSubmit={handleSaveSettings} className={`p-6 rounded-2xl border shadow-xl space-y-6 ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
               <h2 className={`font-bold font-display text-base flex items-center gap-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                <FiSettings className="text-violet-400" /> Global Orchestrator Configuration
+                <FiSettings className="text-blue-400" /> Global Orchestrator Configuration
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className={labelCls}>Platform Commission Rate (%)</label>
-                  <input type="number" step="0.1" value={commissionRate} onChange={(e) => setCommissionRate(e.target.value)} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'} border rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-violet-500`} />
+                  <input type="number" step="0.1" value={commissionRate} onChange={(e) => setCommissionRate(e.target.value)} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'} border rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-blue-500`} />
                 </div>
                 <div>
                   <label className={labelCls}>Default Support Contact Email</label>
-                  <input type="email" value={supportEmail} onChange={(e) => setSupportEmail(e.target.value)} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'} border rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-violet-500`} />
+                  <input type="email" value={supportEmail} onChange={(e) => setSupportEmail(e.target.value)} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-slate-50 border-slate-200 text-slate-800'} border rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-blue-500`} />
                 </div>
               </div>
-              <button type="submit" className="px-4 py-2 bg-violet-500 hover:bg-violet-600 text-slate-950 font-bold rounded-lg text-xs transition-all shadow-lg flex items-center gap-1 cursor-pointer">
+              <button type="submit" className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-xs transition-all shadow-lg flex items-center gap-1 cursor-pointer">
                 Save Configuration
               </button>
-              {settingsSaved && <p className="text-xs text-violet-400 flex items-center gap-1 animate-pulse font-medium">✓ Global settings synchronized!</p>}
+              {settingsSaved && <p className="text-xs text-blue-400 flex items-center gap-1 animate-pulse font-medium">✓ Global settings synchronized!</p>}
             </form>
           </div>
         )}
@@ -926,23 +937,23 @@ export default function SuperAdmin() {
               <button onClick={() => { setIsModalOpen(false); resetRestaurantForm(); }} className={isDark ? 'text-slate-400 hover:text-white' : 'text-slate-400 hover:text-slate-800'}><FiXCircle className="text-xl" /></button>
             </div>
 
-            {createError && <p className="text-xs text-pink-400 bg-pink-500/10 border border-pink-500/20 rounded-lg px-3 py-2 mb-4 flex items-center gap-1"><FiAlertTriangle /> {createError}</p>}
+            {createError && <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2 mb-4 flex items-center gap-1"><FiAlertTriangle /> {createError}</p>}
 
             <form onSubmit={handleCreateRestaurant} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className={labelCls}>Unique Restaurant Slug ID</label>
-                  <input type="text" required placeholder="e.g. taco_palace" value={newRest.id} onChange={(e) => setNewRest({ ...newRest, id: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-violet-500`} />
+                  <input type="text" required placeholder="e.g. taco_palace" value={newRest.id} onChange={(e) => setNewRest({ ...newRest, id: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-blue-500`} />
                 </div>
                 <div>
                   <label className={labelCls}>Restaurant Name</label>
-                  <input type="text" required placeholder="e.g. Taco Palace" value={newRest.name} onChange={(e) => setNewRest({ ...newRest, name: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-violet-500`} />
+                  <input type="text" required placeholder="e.g. Taco Palace" value={newRest.name} onChange={(e) => setNewRest({ ...newRest, name: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-blue-500`} />
                 </div>
               </div>
 
               <div>
                 <label className={labelCls}>Description / Tagline</label>
-                <input type="text" placeholder="Authentic Indian street food and chaat..." value={newRest.description} onChange={(e) => setNewRest({ ...newRest, description: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-violet-500`} />
+                <input type="text" placeholder="Authentic Indian street food and chaat..." value={newRest.description} onChange={(e) => setNewRest({ ...newRest, description: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-blue-500`} />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
@@ -952,11 +963,11 @@ export default function SuperAdmin() {
                 </div>
                 <div>
                   <label className={labelCls}>Tax Rate (%)</label>
-                  <input type="number" value={newRest.taxRate} onChange={(e) => setNewRest({ ...newRest, taxRate: Number(e.target.value) })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-violet-500`} />
+                  <input type="number" value={newRest.taxRate} onChange={(e) => setNewRest({ ...newRest, taxRate: Number(e.target.value) })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-blue-500`} />
                 </div>
                 <div>
                   <label className={labelCls}>Subscription Plan</label>
-                  <select value={newRest.planId} onChange={(e) => setNewRest({ ...newRest, planId: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-700'} border rounded-xl px-2 py-2 text-xs focus:outline-none focus:border-violet-500`}>
+                  <select value={newRest.planId} onChange={(e) => setNewRest({ ...newRest, planId: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-700'} border rounded-xl px-2 py-2 text-xs focus:outline-none focus:border-blue-500`}>
                     <option value="">No Plan</option>
                     {plans.filter(p => p.isActive).map(p => (
                       <option key={p.id} value={p.id}>{p.name} — ₹{p.monthlyPrice}/mo</option>
@@ -965,7 +976,7 @@ export default function SuperAdmin() {
                 </div>
                 <div>
                   <label className={labelCls}>KDS Limit</label>
-                  <select value={newRest.kdsLimit} onChange={(e) => setNewRest({ ...newRest, kdsLimit: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-700'} border rounded-xl px-2 py-2 text-xs focus:outline-none focus:border-violet-500`}>
+                  <select value={newRest.kdsLimit} onChange={(e) => setNewRest({ ...newRest, kdsLimit: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-700'} border rounded-xl px-2 py-2 text-xs focus:outline-none focus:border-blue-500`}>
                     <option value="1">1 Kitchen</option>
                     <option value="2">2 Kitchens</option>
                     <option value="3">3 Kitchens</option>
@@ -988,25 +999,25 @@ export default function SuperAdmin() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className={labelCls}>Physical Address</label>
-                  <input type="text" placeholder="123 MG Road, Bengaluru" value={newRest.address} onChange={(e) => setNewRest({ ...newRest, address: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-violet-500`} />
+                  <input type="text" placeholder="123 MG Road, Bengaluru" value={newRest.address} onChange={(e) => setNewRest({ ...newRest, address: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-blue-500`} />
                 </div>
                 <div>
                   <label className={labelCls}><FiPhone className="inline mr-1" />Mobile Number</label>
-                  <input type="text" placeholder="+91 98765 43210" value={adminMobile} onChange={(e) => setAdminMobile(e.target.value)} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-violet-500`} />
+                  <input type="text" placeholder="+91 98765 43210" value={adminMobile} onChange={(e) => setAdminMobile(e.target.value)} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-blue-500`} />
                 </div>
               </div>
 
               {/* Manager login credentials */}
               <div className={`border-t pt-4 ${isDark ? 'border-slate-800/80' : 'border-slate-200'}`}>
-                <h4 className="text-xs font-bold text-violet-400 mb-3 uppercase tracking-wider">Manager Login Credentials</h4>
+                <h4 className="text-xs font-bold text-blue-400 mb-3 uppercase tracking-wider">Manager Login Credentials</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className={labelCls}><FiMail className="inline mr-1" />Gmail / Login Email</label>
-                    <input type="email" required placeholder="manager@restaurant.com" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-violet-500`} />
+                    <input type="email" required placeholder="manager@restaurant.com" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-blue-500`} />
                   </div>
                   <div>
                     <label className={labelCls}><FiLock className="inline mr-1" />Login Password</label>
-                    <input type="password" required minLength={6} placeholder="Min. 6 characters" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-violet-500`} />
+                    <input type="password" required minLength={6} placeholder="Min. 6 characters" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-blue-500`} />
                   </div>
                 </div>
               </div>
@@ -1016,7 +1027,7 @@ export default function SuperAdmin() {
                 <button 
                   type="submit" 
                   disabled={loading || isUploadingLogoImg} 
-                  className="px-4 py-2 rounded-xl bg-violet-500 hover:bg-violet-600 text-slate-950 font-bold text-xs cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs cursor-pointer disabled:opacity-50"
                 >
                   {isUploadingLogoImg ? 'Uploading Logo...' : (loading ? 'Deploying...' : 'Confirm Deployment')}
                 </button>
@@ -1035,47 +1046,47 @@ export default function SuperAdmin() {
               <button onClick={() => setIsPlanModalOpen(false)} className={isDark ? 'text-slate-400 hover:text-white' : 'text-slate-400 hover:text-slate-800'}><FiXCircle className="text-xl" /></button>
             </div>
 
-            {planError && <p className="text-xs text-pink-400 bg-pink-500/10 border border-pink-500/20 rounded-lg px-3 py-2 mb-4 flex items-center gap-1"><FiAlertTriangle /> {planError}</p>}
+            {planError && <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2 mb-4 flex items-center gap-1"><FiAlertTriangle /> {planError}</p>}
 
             <form onSubmit={handleSavePlan} className="space-y-4">
               <div>
                 <label className={labelCls}>Plan Name</label>
-                <input type="text" required placeholder="e.g. Starter, Growth, Enterprise" value={planForm.name} onChange={(e) => setPlanForm({ ...planForm, name: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-violet-500`} />
+                <input type="text" required placeholder="e.g. Starter, Growth, Enterprise" value={planForm.name} onChange={(e) => setPlanForm({ ...planForm, name: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500`} />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className={labelCls}>Monthly Price (₹)</label>
-                  <input type="number" required min="0" placeholder="999" value={planForm.monthlyPrice} onChange={(e) => setPlanForm({ ...planForm, monthlyPrice: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-violet-500`} />
+                  <input type="number" required min="0" placeholder="999" value={planForm.monthlyPrice} onChange={(e) => setPlanForm({ ...planForm, monthlyPrice: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500`} />
                 </div>
                 <div>
                   <label className={labelCls}>Yearly Price (₹, optional)</label>
-                  <input type="number" min="0" placeholder="9999" value={planForm.yearlyPrice} onChange={(e) => setPlanForm({ ...planForm, yearlyPrice: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-violet-500`} />
+                  <input type="number" min="0" placeholder="9999" value={planForm.yearlyPrice} onChange={(e) => setPlanForm({ ...planForm, yearlyPrice: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500`} />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div>
                   <label className={labelCls}>Restaurants</label>
-                  <input type="number" min="1" value={planForm.restaurantLimit} onChange={(e) => setPlanForm({ ...planForm, restaurantLimit: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-violet-500`} />
+                  <input type="number" min="1" value={planForm.restaurantLimit} onChange={(e) => setPlanForm({ ...planForm, restaurantLimit: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500`} />
                 </div>
                 <div>
                   <label className={labelCls}>Staff Limit</label>
-                  <input type="number" min="1" value={planForm.staffLimit} onChange={(e) => setPlanForm({ ...planForm, staffLimit: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-violet-500`} />
+                  <input type="number" min="1" value={planForm.staffLimit} onChange={(e) => setPlanForm({ ...planForm, staffLimit: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500`} />
                 </div>
                 <div>
                   <label className={labelCls}>Order Limit</label>
-                  <input type="number" min="1" value={planForm.orderLimit} onChange={(e) => setPlanForm({ ...planForm, orderLimit: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-violet-500`} />
+                  <input type="number" min="1" value={planForm.orderLimit} onChange={(e) => setPlanForm({ ...planForm, orderLimit: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500`} />
                 </div>
                 <div>
                   <label className={labelCls}>Duration (mo)</label>
-                  <input type="number" min="1" value={planForm.durationMonths} onChange={(e) => setPlanForm({ ...planForm, durationMonths: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-violet-500`} />
+                  <input type="number" min="1" value={planForm.durationMonths} onChange={(e) => setPlanForm({ ...planForm, durationMonths: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500`} />
                 </div>
               </div>
 
               <div>
                 <label className={labelCls}>Features (comma-separated)</label>
-                <input type="text" placeholder="QR Menus, Live Orders, Analytics, Priority Support" value={planForm.features} onChange={(e) => setPlanForm({ ...planForm, features: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-violet-500`} />
+                <input type="text" placeholder="QR Menus, Live Orders, Analytics, Priority Support" value={planForm.features} onChange={(e) => setPlanForm({ ...planForm, features: e.target.value })} className={`w-full ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'} border rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500`} />
               </div>
 
               <label className="flex items-center gap-2 cursor-pointer">
@@ -1085,7 +1096,7 @@ export default function SuperAdmin() {
 
               <div className="pt-4 flex justify-end gap-3">
                 <button type="button" onClick={() => setIsPlanModalOpen(false)} className={`px-4 py-2 rounded-xl text-xs font-medium cursor-pointer ${isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'}`}>Cancel</button>
-                <button type="submit" disabled={loading} className="px-4 py-2 rounded-xl bg-violet-500 hover:bg-violet-600 text-slate-950 font-bold text-xs cursor-pointer disabled:opacity-50">
+                <button type="submit" disabled={loading} className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs cursor-pointer disabled:opacity-50">
                   {loading ? 'Saving...' : editingPlan ? 'Update Plan' : 'Create Plan'}
                 </button>
               </div>
@@ -1119,7 +1130,7 @@ export default function SuperAdmin() {
               <button
                 type="button"
                 onClick={() => handleSuspend(suspendModal.id, suspendModal.currentStatus)}
-                className="px-4 py-2 rounded-xl bg-pink-500 hover:bg-pink-600 text-white font-bold text-xs cursor-pointer transition-all shadow-lg shadow-pink-500/20"
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs cursor-pointer transition-all shadow-lg shadow-red-500/20"
               >
                 Suspend
               </button>
@@ -1152,7 +1163,7 @@ export default function SuperAdmin() {
                         onClick={() => setResetOption('auto')}
                         className={`p-3 rounded-xl border text-xs font-bold text-center cursor-pointer transition-all ${
                           resetOption === 'auto'
-                            ? 'bg-fuchsia-500/10 border-fuchsia-500 text-fuchsia-500'
+                            ? 'bg-teal-500/10 border-teal-500 text-teal-500'
                             : isDark ? 'bg-slate-950 border-slate-800 text-slate-400 hover:bg-slate-800' : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
                         }`}
                       >
@@ -1163,7 +1174,7 @@ export default function SuperAdmin() {
                         onClick={() => setResetOption('manual')}
                         className={`p-3 rounded-xl border text-xs font-bold text-center cursor-pointer transition-all ${
                           resetOption === 'manual'
-                            ? 'bg-fuchsia-500/10 border-fuchsia-500 text-fuchsia-500'
+                            ? 'bg-teal-500/10 border-teal-500 text-teal-500'
                             : isDark ? 'bg-slate-950 border-slate-800 text-slate-400 hover:bg-slate-800' : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
                         }`}
                       >
@@ -1181,7 +1192,7 @@ export default function SuperAdmin() {
                         value={manualPasswordInput}
                         onChange={(e) => setManualPasswordInput(e.target.value)}
                         placeholder="Minimum 6 characters"
-                        className={`w-full px-3.5 py-2 text-sm rounded-xl border focus:outline-none focus:border-fuchsia-500 transition-all ${
+                        className={`w-full px-3.5 py-2 text-sm rounded-xl border focus:outline-none focus:border-teal-500 transition-all ${
                           isDark ? 'bg-slate-950 border-slate-800 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
                         }`}
                       />
@@ -1189,7 +1200,7 @@ export default function SuperAdmin() {
                   )}
 
                   {resetError && (
-                    <p className="text-xs text-pink-500 flex items-center gap-1 mt-1">
+                    <p className="text-xs text-red-500 flex items-center gap-1 mt-1">
                       <FiAlertTriangle /> {resetError}
                     </p>
                   )}
@@ -1212,7 +1223,7 @@ export default function SuperAdmin() {
                     <button
                       type="submit"
                       disabled={isResetting}
-                      className="px-4 py-2 rounded-xl bg-fuchsia-500 hover:bg-fuchsia-600 text-slate-950 font-bold text-xs cursor-pointer transition-all shadow-lg"
+                      className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs cursor-pointer transition-all shadow-lg"
                     >
                       {isResetting ? 'Resetting...' : 'Reset Password'}
                     </button>
@@ -1221,7 +1232,7 @@ export default function SuperAdmin() {
               </>
             ) : (
               <div className="text-center py-4">
-                <div className="w-12 h-12 bg-violet-500/10 border border-violet-500/20 text-violet-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                <div className="w-12 h-12 bg-blue-500/10 border border-blue-500/20 text-blue-500 rounded-full flex items-center justify-center mx-auto mb-4">
                   <FiCheckCircle className="text-2xl" />
                 </div>
                 <h3 className={`text-lg font-bold font-display tracking-tight mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
@@ -1235,7 +1246,7 @@ export default function SuperAdmin() {
                   isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'
                 }`}>
                   <p className="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-1">Temporary Password</p>
-                  <p className="text-lg font-black font-mono tracking-wide text-fuchsia-500 select-all">
+                  <p className="text-lg font-black font-mono tracking-wide text-teal-500 select-all">
                     {generatedPassword}
                   </p>
                 </div>
@@ -1250,7 +1261,7 @@ export default function SuperAdmin() {
                     }}
                     className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                       copySuccess
-                        ? 'bg-violet-500 text-white'
+                        ? 'bg-blue-600 text-white'
                         : isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
                     }`}
                   >
@@ -1264,7 +1275,7 @@ export default function SuperAdmin() {
                       setResetSuccess(false);
                       setGeneratedPassword('');
                     }}
-                    className="px-6 py-2 rounded-xl bg-fuchsia-500 hover:bg-fuchsia-600 text-slate-950 font-bold text-xs cursor-pointer transition-all shadow-lg"
+                    className="px-6 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs cursor-pointer transition-all shadow-lg"
                   >
                     Done
                   </button>

@@ -6,11 +6,7 @@ import {
   getDoc, 
   setDoc, 
   updateDoc, 
-  deleteDoc, 
-  query, 
-  where, 
-  orderBy,
-  addDoc
+  deleteDoc
 } from 'firebase/firestore';
 
 // Hardcoded premium seed data
@@ -20,7 +16,7 @@ export const SEED_RESTAURANTS = [
     name: "Gourmet Garden",
     description: "Elegant green bistro offering organic salads, artisanal sourdough pizzas, and cold-pressed mocktails.",
     logoUrl: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&q=80&w=200",
-    themeColor: "#10b981",
+    themeColor: "#123b63",
     upiId: "gourmetgarden@upi",
     taxRate: 5,
     status: "active",
@@ -36,7 +32,7 @@ export const SEED_RESTAURANTS = [
     name: "Spicy Tadka",
     description: "Vibrant royal diner offering rich traditional curries, aromatic tandoori breads, and refreshing mango shakes.",
     logoUrl: "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&q=80&w=200",
-    themeColor: "#f43f5e",
+    themeColor: "#09695f",
     upiId: "spicytadka@upi",
     taxRate: 5,
     status: "active",
@@ -488,6 +484,18 @@ export async function deleteProduct(restaurantId, productId) {
   return true;
 }
 
+// A scan only needs the selected table, even for a large restaurant.
+export async function getTable(restaurantId, tableId) {
+  if (!restaurantId || !tableId) return null;
+  try {
+    const snap = await getDoc(doc(db, 'restaurants', restaurantId, 'tables', tableId));
+    if (snap.exists()) return snap.data();
+  } catch (err) {
+    console.warn('Table lookup failed:', err);
+  }
+  return memTables[restaurantId]?.find(table => table.id === tableId) ?? null;
+}
+
 // TABLES
 export async function getTables(restaurantId) {
   try {
@@ -628,17 +636,6 @@ export async function getOrders(restaurantId) {
   return memOrders.filter(o => o.restaurantId === restaurantId).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 }
 
-export async function createOrder(restaurantId, order) {
-  try {
-    await setDoc(doc(db, "restaurants", restaurantId, "orders", order.id), order);
-  } catch (e) {
-    console.warn("Firestore error", e);
-  }
-  memOrders.unshift(order);
-  saveToStorage("orders", memOrders);
-  return order;
-}
-
 // Payment config per restaurant (PayU credentials) — subcollection
 export async function getRestaurantPaymentConfig(restaurantId) {
   try {
@@ -677,34 +674,7 @@ export async function updateOrderStatus(restaurantId, orderId, status) {
   return true;
 }
 
-// Merge Firestore orders with any local-only (fallback) orders for a restaurant
-export function mergeOrdersWithLocal(firestoreOrders, restaurantId) {
-  const dbIds = new Set((firestoreOrders || []).map(o => o.id));
-  const activeMem = memOrders.filter(o => o.restaurantId === restaurantId && !dbIds.has(o.id));
-  return [...activeMem, ...(firestoreOrders || [])];
-}
-
-// Update payment-related fields on an order (e.g. PayU UPI callback)
-export async function updateOrderPayment(restaurantId, orderId, data) {
-  // Strip undefined values before writing to Firestore
-  const cleanData = {};
-  for (const [key, value] of Object.entries(data || {})) {
-    if (value !== undefined && value !== null) cleanData[key] = value;
-  }
-  try {
-    await updateDoc(doc(db, "restaurants", restaurantId, "orders", orderId), cleanData);
-  } catch (e) {
-    console.warn("Firestore error", e);
-  }
-  const idx = memOrders.findIndex(o => o.id === orderId && o.restaurantId === restaurantId);
-  if (idx >= 0) {
-    memOrders[idx] = { ...memOrders[idx], ...cleanData };
-    saveToStorage("orders", memOrders);
-  }
-  return true;
-}
-
-// SUBSCRIPTION PLANS
+// Subscription plans
 export async function getSubscriptionPlans() {
   try {
     const snapshot = await getDocs(collection(db, "subscriptionPlans"));

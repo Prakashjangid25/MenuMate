@@ -1,3 +1,4 @@
+import { imageFallback } from '../utils/imageFallback.js';
 import React, { useState, useRef } from 'react';
 import * as XLSX from 'xlsx';
 import { 
@@ -520,7 +521,7 @@ export default function MenuImporter({
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           
           {error && (
-            <div className="text-xs text-pink-500 flex items-center gap-2 bg-pink-500/10 border border-pink-500/20 px-4 py-3 rounded-xl animate-shake">
+            <div className="text-xs text-red-500 flex items-center gap-2 bg-red-500/10 border border-red-500/20 px-4 py-3 rounded-xl animate-shake">
               <AlertCircle size={16} className="shrink-0" />
               <span>{error}</span>
             </div>
@@ -540,7 +541,7 @@ export default function MenuImporter({
                   onClick={triggerFileInput}
                   className={`col-span-2 border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all flex flex-col items-center justify-center min-h-[220px] ${
                     dragActive
-                      ? 'border-fuchsia-500 bg-fuchsia-500/5'
+                      ? 'border-blue-500 bg-blue-500/5'
                       : isDark
                         ? 'border-slate-800 hover:border-slate-700 bg-slate-950/30 hover:bg-slate-950/50'
                         : 'border-slate-200 hover:border-slate-300 bg-slate-50 hover:bg-slate-100/50'
@@ -553,7 +554,7 @@ export default function MenuImporter({
                     onChange={handleFileChange}
                     className="hidden"
                   />
-                  <Upload className="h-10 w-10 text-fuchsia-500 mb-3 animate-pulse" />
+                  <Upload className="h-10 w-10 text-blue-500 mb-3 animate-pulse" />
                   <h4 className={`text-sm font-bold ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>
                     Drag & Drop your Menu file here
                   </h4>
@@ -562,7 +563,7 @@ export default function MenuImporter({
                   </p>
                   <button 
                     type="button" 
-                    className="mt-4 px-4 py-2 bg-fuchsia-500 hover:bg-fuchsia-600 text-slate-950 text-xs font-bold rounded-xl transition-all shadow"
+                    className="mt-4 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-all shadow"
                   >
                     Browse Files
                   </button>
@@ -574,7 +575,7 @@ export default function MenuImporter({
                 }`}>
                   <div className="space-y-4">
                     <div className="flex items-center gap-2">
-                      <FileText className="text-fuchsia-500 shrink-0" size={16} />
+                      <FileText className="text-blue-500 shrink-0" size={16} />
                       <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                         Template Downloads
                       </h4>
@@ -594,7 +595,7 @@ export default function MenuImporter({
                       }`}
                     >
                       <span className="flex items-center gap-2">
-                        <FileText size={14} className="text-violet-500" />
+                        <FileText size={14} className="text-teal-500" />
                         Download Sample CSV
                       </span>
                       <Download size={12} />
@@ -623,7 +624,7 @@ export default function MenuImporter({
               <div className={`p-4 rounded-xl border text-xs space-y-2 ${
                 isDark ? 'bg-slate-900/50 border-slate-800' : 'bg-slate-50/50 border-slate-100'
               }`}>
-                <div className="flex items-center gap-1.5 font-bold text-fuchsia-500">
+                <div className="flex items-center gap-1.5 font-bold text-blue-500">
                   <HelpCircle size={14} />
                   <span>Important Instructions</span>
                 </div>
@@ -646,7 +647,7 @@ export default function MenuImporter({
               }`}>
                 <div className="flex items-center gap-3">
                   <div className={`p-2.5 rounded-xl ${isDark ? 'bg-slate-800' : 'bg-white border'}`}>
-                    <FileText size={20} className="text-fuchsia-500" />
+                    <FileText size={20} className="text-blue-500" />
                   </div>
                   <div>
                     <h4 className="text-sm font-bold truncate max-w-xs">{file.name}</h4>
@@ -723,7 +724,7 @@ export default function MenuImporter({
                           key={idx} 
                           className={`transition-colors ${
                             row.status === 'invalid' 
-                              ? 'bg-pink-500/5 hover:bg-pink-500/10' 
+                              ? 'bg-red-500/5 hover:bg-red-500/10'
                               : isDark ? 'hover:bg-slate-900/50' : 'hover:bg-slate-50/50'
                           }`}
                         >
@@ -731,15 +732,15 @@ export default function MenuImporter({
                             {row.index}
                           </td>
                           <td className="px-4 py-3 font-semibold">
-                            {row.name || <span className="text-pink-500 font-normal italic">Name Missing</span>}
+                            {row.name || <span className="text-red-500 font-normal italic">Name Missing</span>}
                             <div className="flex gap-1.5 mt-0.5">
                               {row.isPopular && (
-                                <span className="bg-fuchsia-500/10 text-fuchsia-500 border border-fuchsia-500/10 px-1 py-0.2 rounded text-[9px] font-extrabold uppercase">
+                                <span className="bg-blue-500/10 text-blue-500 border border-blue-500/10 px-1 py-0.2 rounded text-[9px] font-extrabold uppercase">
                                   Popular
                                 </span>
                               )}
                               {row.isSpecial && (
-                                <span className="bg-violet-500/10 text-violet-500 border border-violet-500/10 px-1 py-0.2 rounded text-[9px] font-extrabold uppercase">
+                                <span className="bg-teal-500/10 text-teal-500 border border-teal-500/10 px-1 py-0.2 rounded text-[9px] font-extrabold uppercase">
                                   Special
                                 </span>
                               )}
@@ -749,22 +750,21 @@ export default function MenuImporter({
                             {row.category ? (
                               <span className="font-medium text-slate-300 dark:text-slate-300">{row.category}</span>
                             ) : (
-                              <span className="text-pink-500 italic">Category Missing</span>
+                              <span className="text-red-500 italic">Category Missing</span>
                             )}
                           </td>
                           <td className="px-4 py-3 font-mono font-medium">
-                            {row.price !== '' ? `₹${row.price}` : <span className="text-pink-500 italic">Price Missing</span>}
+                            {row.price !== '' ? `₹${row.price}` : <span className="text-red-500 italic">Price Missing</span>}
                           </td>
                           <td className="px-4 py-3 max-w-[180px] truncate text-slate-400" title={row.description}>
                             {row.description || <span className="text-slate-500 italic">None</span>}
                           </td>
                           <td className="px-4 py-3 text-center">
                             {row.imageUrl ? (
-                              <img 
-                                src={row.imageUrl} 
+                              <img loading="lazy" decoding="async" src={row.imageUrl}
                                 alt="preview" 
                                 className="w-8 h-8 rounded object-cover mx-auto bg-slate-800"
-                                onError={(e) => { e.target.src = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&q=80&w=40" }}
+                                onError={imageFallback("https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&q=80&w=40")}
                               />
                             ) : (
                               <span className="text-slate-500 font-mono text-[10px]">-</span>
@@ -774,7 +774,7 @@ export default function MenuImporter({
                             <div className="flex flex-col items-center gap-1">
                               {/* Status Badge */}
                               {row.status === 'invalid' && (
-                                <span className="bg-pink-500/10 text-pink-500 border border-pink-500/10 px-2 py-0.5 rounded-full text-[10px] font-bold">
+                                <span className="bg-red-500/10 text-red-500 border border-red-500/10 px-2 py-0.5 rounded-full text-[10px] font-bold">
                                   Invalid Row
                                 </span>
                               )}
@@ -784,13 +784,13 @@ export default function MenuImporter({
                                 </span>
                               )}
                               {row.status === 'existing_cat' && (
-                                <span className="bg-violet-500/10 text-violet-500 border border-violet-500/10 px-2 py-0.5 rounded-full text-[10px] font-bold">
+                                <span className="bg-teal-500/10 text-teal-500 border border-teal-500/10 px-2 py-0.5 rounded-full text-[10px] font-bold">
                                   Existing Category
                                 </span>
                               )}
                               {row.status === 'duplicate' && (
                                 <div className="flex flex-col items-center gap-1">
-                                  <span className="bg-fuchsia-500/10 text-fuchsia-500 border border-fuchsia-500/10 px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1">
+                                  <span className="bg-blue-500/10 text-blue-500 border border-blue-500/10 px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1">
                                     <AlertTriangle size={10} /> Duplicate Product
                                   </span>
                                   
@@ -839,7 +839,7 @@ export default function MenuImporter({
                 <button
                   type="button"
                   onClick={handleStartImport}
-                  className="px-5 py-2.5 bg-fuchsia-500 hover:bg-fuchsia-600 text-slate-950 font-extrabold rounded-xl text-xs flex items-center gap-1.5 shadow cursor-pointer"
+                  className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-extrabold rounded-xl text-xs flex items-center gap-1.5 shadow cursor-pointer"
                 >
                   Import {parsedRows.filter(r => r.status !== 'invalid' && !(r.status === 'duplicate' && (r.overrideDuplicateAction || globalDuplicateAction) === 'skip')).length} Items <ArrowRight size={14} />
                 </button>
@@ -851,7 +851,7 @@ export default function MenuImporter({
           {/* Loading / Progress State */}
           {importing && (
             <div className="py-12 text-center space-y-4 max-w-sm mx-auto">
-              <Loader2 className="h-8 w-8 animate-spin text-fuchsia-500 mx-auto" />
+              <Loader2 className="h-8 w-8 animate-spin text-blue-500 mx-auto" />
               <div className="space-y-1">
                 <h4 className="text-sm font-bold">Importing Menu Items...</h4>
                 <p className="text-xs text-slate-400">Please do not close this window while we configure Firestore databases.</p>
@@ -859,7 +859,7 @@ export default function MenuImporter({
               <div className="space-y-1">
                 <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
                   <div 
-                    className="h-full bg-fuchsia-500 rounded-full transition-all duration-300"
+                    className="h-full bg-blue-500 rounded-full transition-all duration-300"
                     style={{ width: `${progress}%` }}
                   />
                 </div>
@@ -874,7 +874,7 @@ export default function MenuImporter({
           {/* Step 3: Success Summary Modal */}
           {summary && (
             <div className="py-6 max-w-md mx-auto text-center space-y-6 animate-fade-in">
-              <div className="mx-auto w-12 h-12 bg-violet-500/10 border border-violet-500/20 text-violet-500 rounded-full flex items-center justify-center">
+              <div className="mx-auto w-12 h-12 bg-teal-500/10 border border-teal-500/20 text-teal-500 rounded-full flex items-center justify-center">
                 <CheckCircle size={26} />
               </div>
 
@@ -893,10 +893,10 @@ export default function MenuImporter({
               }`}>
                 <div className="flex items-center justify-between text-slate-300 dark:text-slate-300">
                   <span className="flex items-center gap-2">
-                    <span className="h-1.5 w-1.5 rounded-full bg-violet-500"></span>
+                    <span className="h-1.5 w-1.5 rounded-full bg-teal-500"></span>
                     Products Imported (As New)
                   </span>
-                  <span className="font-mono font-bold text-violet-500">✔ {summary.importedCount}</span>
+                  <span className="font-mono font-bold text-teal-500">✔ {summary.importedCount}</span>
                 </div>
 
                 <div className="flex items-center justify-between text-slate-300 dark:text-slate-300">
@@ -909,33 +909,33 @@ export default function MenuImporter({
 
                 <div className="flex items-center justify-between text-slate-300 dark:text-slate-300">
                   <span className="flex items-center gap-2">
-                    <span className="h-1.5 w-1.5 rounded-full bg-indigo-500"></span>
+                    <span className="h-1.5 w-1.5 rounded-full bg-sky-500"></span>
                     Existing Categories Reused
                   </span>
-                  <span className="font-mono font-bold text-indigo-500">✔ {summary.categoriesReusedCount}</span>
+                  <span className="font-mono font-bold text-sky-500">✔ {summary.categoriesReusedCount}</span>
                 </div>
 
                 <div className="flex items-center justify-between text-slate-300 dark:text-slate-300">
                   <span className="flex items-center gap-2">
-                    <span className="h-1.5 w-1.5 rounded-full bg-purple-500"></span>
+                    <span className="h-1.5 w-1.5 rounded-full bg-blue-500"></span>
                     Products Updated
                   </span>
-                  <span className="font-mono font-bold text-purple-500">✔ {summary.updatedCount}</span>
+                  <span className="font-mono font-bold text-blue-500">✔ {summary.updatedCount}</span>
                 </div>
 
                 <div className="flex items-center justify-between text-slate-300 dark:text-slate-300">
                   <span className="flex items-center gap-2">
-                    <span className="h-1.5 w-1.5 rounded-full bg-fuchsia-500"></span>
+                    <span className="h-1.5 w-1.5 rounded-full bg-blue-500"></span>
                     Invalid or Skipped Rows
                   </span>
-                  <span className="font-mono font-bold text-fuchsia-500">⚠ {summary.skippedCount}</span>
+                  <span className="font-mono font-bold text-blue-500">⚠ {summary.skippedCount}</span>
                 </div>
               </div>
 
               <button
                 type="button"
                 onClick={onClose}
-                className="w-full py-3 bg-fuchsia-500 hover:bg-fuchsia-600 text-slate-950 font-bold rounded-xl text-xs shadow cursor-pointer transition-all hover:scale-102"
+                className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs shadow cursor-pointer transition-all hover:scale-102"
               >
                 Close Summary & View Menu
               </button>

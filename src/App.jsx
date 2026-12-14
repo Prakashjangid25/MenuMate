@@ -1,6 +1,5 @@
-import React, { useEffect, lazy, Suspense } from 'react';
+import React, { lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router-dom';
-import { seedDatabaseIfEmpty } from './dbService.js';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 
 // Route-level code splitting — loads each page only when needed (faster first paint)
@@ -14,16 +13,11 @@ const SupportCenter = lazy(() => import('./components/SupportCenter.jsx'));
 
 const PageFallback = () => (
   <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-    <div className="w-10 h-10 border-4 border-fuchsia-500 border-t-transparent rounded-full animate-spin" />
+    <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
   </div>
 );
 
 export default function App() {
-  useEffect(() => {
-    // Attempt to seed Firestore with initial premium catalogs if they do not exist
-    seedDatabaseIfEmpty();
-  }, []);
-
   return (
     <ErrorBoundary>
       <Suspense fallback={<PageFallback />}>

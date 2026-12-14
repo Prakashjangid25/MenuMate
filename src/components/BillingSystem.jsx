@@ -16,9 +16,7 @@ import {
   FiMessageSquare,
   FiCoffee
 } from 'react-icons/fi';
-import { jsPDF } from 'jspdf';
-import { db, storage } from '../firebase.js';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { db, app } from '../firebase.js';
 import { 
   collection, 
   doc, 
@@ -285,7 +283,7 @@ export default function BillingSystem({
       if (onShowStatus) {
         onShowStatus("Preparing PDF...");
       }
-      const base64Font = await getRobotoFontBase64();
+      const [{ jsPDF }, base64Font] = await Promise.all([import('jspdf'), getRobotoFontBase64()]);
       const pdfFont = base64Font ? 'Roboto' : 'helvetica';
       const currencySymbol = base64Font ? '₹' : 'Rs.';
 
@@ -315,7 +313,7 @@ export default function BillingSystem({
       // Restaurant Details
       doc.setFontSize(22);
       doc.setFont(pdfFont, 'bold');
-      doc.setTextColor(139, 92, 246); // Violet color for brand
+      doc.setTextColor(18, 94, 200); // Brand blue
       doc.text(currentRest?.name || 'EASYDINE', 15, 22);
 
       doc.setFontSize(10);
@@ -389,7 +387,7 @@ export default function BillingSystem({
       const discountVal = billData.discount || billData.discountAmount || 0;
       if (discountVal > 0) {
         doc.setFont(pdfFont, 'normal');
-        doc.setTextColor(16, 185, 129); // violet-600
+        doc.setTextColor(16, 185, 129); // teal-600
         doc.text("Coupon Discount:", summaryX, y);
         doc.setFont(pdfFont, 'bold');
         doc.text(`-${currencySymbol}${discountVal.toFixed(2)}`, 185, y, { align: "right" });
@@ -479,7 +477,8 @@ export default function BillingSystem({
       const blob = doc.output('blob');
 
       if (onShowStatus) onShowStatus("Uploading bill...");
-      const fileRef = ref(storage, `bills/${currentRest.id}/${billData.billNumber}.pdf`);
+      const { getStorage, ref, uploadBytes, getDownloadURL } = await import('firebase/storage');
+      const fileRef = ref(getStorage(app), `bills/${currentRest.id}/${billData.billNumber}.pdf`);
       await uploadBytes(fileRef, blob);
       const url = await getDownloadURL(fileRef);
 
@@ -624,7 +623,7 @@ export default function BillingSystem({
                 placeholder="Search food item (e.g. Paneer)..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className={`w-full pl-10 pr-4 py-2 rounded-xl text-sm border focus:outline-none focus:ring-2 focus:ring-fuchsia-500/50 transition-all ${
+                className={`w-full pl-10 pr-4 py-2 rounded-xl text-sm border focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all ${
                   isDark 
                     ? 'bg-slate-950 border-slate-800 text-slate-100 placeholder-slate-500' 
                     : 'bg-slate-50 border-slate-200 text-slate-800 placeholder-slate-400'
@@ -633,7 +632,7 @@ export default function BillingSystem({
               {searchQuery && (
                 <button 
                   onClick={() => setSearchQuery('')}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-fuchsia-500"
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-blue-500"
                 >
                   <FiX />
                 </button>
@@ -646,7 +645,7 @@ export default function BillingSystem({
                 onClick={() => setSelectedCategory('all')}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                   selectedCategory === 'all'
-                    ? 'bg-fuchsia-500 text-slate-950 shadow-md shadow-fuchsia-500/10'
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-500/10'
                     : isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
                 }`}
               >
@@ -658,7 +657,7 @@ export default function BillingSystem({
                   onClick={() => setSelectedCategory(cat.id)}
                   className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                     selectedCategory === cat.id
-                      ? 'bg-fuchsia-500 text-slate-950 shadow-md shadow-fuchsia-500/10'
+                      ? 'bg-blue-600 text-white shadow-md shadow-blue-500/10'
                       : isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
                   }`}
                 >
@@ -681,7 +680,7 @@ export default function BillingSystem({
                     key={prod.id} 
                     className={`rounded-2xl border p-4 flex flex-col justify-between gap-4 transition-all hover:shadow-md ${
                       cartItem 
-                        ? 'border-fuchsia-500/40 bg-fuchsia-500/[0.02]' 
+                        ? 'border-blue-500/40 bg-blue-500/[0.02]'
                         : isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/80'
                     }`}
                   >
@@ -690,7 +689,7 @@ export default function BillingSystem({
                         <span className="px-2 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-wider bg-slate-500/10 text-slate-400">
                           {catName}
                         </span>
-                        <span className="text-sm font-mono font-bold text-fuchsia-500">
+                        <span className="text-sm font-mono font-bold text-blue-500">
                           ₹{Number(prod.price || 0)}
                         </span>
                       </div>
@@ -710,10 +709,10 @@ export default function BillingSystem({
                     {/* Action button / Qty control */}
                     <div className="pt-2 border-t border-dashed border-slate-100/10 flex items-center justify-between">
                       {cartItem ? (
-                        <div className="flex items-center gap-2.5 bg-fuchsia-500/10 rounded-xl p-1 border border-fuchsia-500/20">
+                        <div className="flex items-center gap-2.5 bg-blue-500/10 rounded-xl p-1 border border-blue-500/20">
                           <button
                             onClick={() => handleUpdateQuantity(prod.id, -1)}
-                            className="w-7 h-7 rounded-lg bg-fuchsia-500 text-slate-950 flex items-center justify-center hover:bg-fuchsia-600 transition-colors cursor-pointer"
+                            className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 transition-colors cursor-pointer"
                           >
                             <FiMinus className="text-xs stroke-[3px]" />
                           </button>
@@ -722,7 +721,7 @@ export default function BillingSystem({
                           </span>
                           <button
                             onClick={() => handleUpdateQuantity(prod.id, 1)}
-                            className="w-7 h-7 rounded-lg bg-fuchsia-500 text-slate-950 flex items-center justify-center hover:bg-fuchsia-600 transition-colors cursor-pointer"
+                            className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 transition-colors cursor-pointer"
                           >
                             <FiPlus className="text-xs stroke-[3px]" />
                           </button>
@@ -747,7 +746,7 @@ export default function BillingSystem({
             </div>
           ) : (
             <div className={`p-12 text-center rounded-2xl border border-dashed ${isDark ? 'border-slate-800 text-slate-500' : 'border-slate-300 text-slate-400'}`}>
-              <FiCoffee className="text-4xl mx-auto mb-3 opacity-40 text-fuchsia-500 animate-bounce" />
+              <FiCoffee className="text-4xl mx-auto mb-3 opacity-40 text-blue-500 animate-bounce" />
               <p className="text-sm font-semibold">No food items found matching your query.</p>
               <p className="text-xs opacity-60 mt-0.5">Try searching with a different keyword or category pill.</p>
             </div>
@@ -762,7 +761,7 @@ export default function BillingSystem({
             {/* Cart Header */}
             <div className={`p-4 border-b flex justify-between items-center ${isDark ? 'border-slate-800 bg-slate-950/20' : 'border-slate-100 bg-slate-50'}`}>
               <div className="flex items-center gap-2">
-                <FiShoppingCart className="text-fuchsia-500 text-lg" />
+                <FiShoppingCart className="text-blue-500 text-lg" />
                 <h3 className={`text-sm font-black font-display uppercase tracking-wider ${isDark ? 'text-white' : 'text-slate-900'}`}>
                   Selected items ({cart.length})
                 </h3>
@@ -770,7 +769,7 @@ export default function BillingSystem({
               {cart.length > 0 && (
                 <button
                   onClick={handleClearCart}
-                  className="text-xs text-pink-500 hover:text-pink-600 font-bold transition-all cursor-pointer flex items-center gap-1"
+                  className="text-xs text-red-500 hover:text-red-600 font-bold transition-all cursor-pointer flex items-center gap-1"
                 >
                   <FiTrash2 /> Clear All
                 </button>
@@ -795,7 +794,7 @@ export default function BillingSystem({
                       <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-950 rounded-lg p-0.5 border dark:border-slate-800">
                         <button
                           onClick={() => handleUpdateQuantity(item.id, -1)}
-                          className="w-5 h-5 rounded bg-fuchsia-500 text-slate-950 flex items-center justify-center hover:bg-fuchsia-600 transition-colors cursor-pointer"
+                          className="w-5 h-5 rounded bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 transition-colors cursor-pointer"
                         >
                           <FiMinus className="text-[10px]" />
                         </button>
@@ -804,7 +803,7 @@ export default function BillingSystem({
                         </span>
                         <button
                           onClick={() => handleUpdateQuantity(item.id, 1)}
-                          className="w-5 h-5 rounded bg-fuchsia-500 text-slate-950 flex items-center justify-center hover:bg-fuchsia-600 transition-colors cursor-pointer"
+                          className="w-5 h-5 rounded bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 transition-colors cursor-pointer"
                         >
                           <FiPlus className="text-[10px]" />
                         </button>
@@ -812,7 +811,7 @@ export default function BillingSystem({
 
                       <button
                         onClick={() => handleRemoveFromCart(item.id)}
-                        className="text-pink-500 hover:text-pink-600 p-1 cursor-pointer"
+                        className="text-red-500 hover:text-red-600 p-1 cursor-pointer"
                       >
                         <FiX className="text-sm" />
                       </button>
@@ -843,7 +842,7 @@ export default function BillingSystem({
                       type="checkbox" 
                       checked={gstEnabled} 
                       onChange={(e) => setGstEnabled(e.target.checked)} 
-                      className="rounded accent-fuchsia-500"
+                      className="rounded accent-blue-500"
                     />
                     <span>GST ({metrics.taxRate}%)</span>
                   </label>
@@ -856,7 +855,7 @@ export default function BillingSystem({
                       type="checkbox" 
                       checked={serviceChargeEnabled} 
                       onChange={(e) => setServiceChargeEnabled(e.target.checked)} 
-                      className="rounded accent-fuchsia-500"
+                      className="rounded accent-blue-500"
                     />
                     <span>Service Charge (5%)</span>
                   </label>
@@ -867,12 +866,12 @@ export default function BillingSystem({
 
                 <div className="flex justify-between items-center pt-2">
                   <span className="font-bold text-sm">Grand Total</span>
-                  <span className="font-mono text-lg font-black text-fuchsia-500">₹{metrics.grandTotal.toLocaleString()}</span>
+                  <span className="font-mono text-lg font-black text-blue-500">₹{metrics.grandTotal.toLocaleString()}</span>
                 </div>
 
                 <button
                   onClick={() => setIsPreviewOpen(true)}
-                  className="w-full mt-4 py-3 bg-fuchsia-500 hover:bg-fuchsia-600 text-slate-950 font-black rounded-xl text-sm transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full mt-4 py-3 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl text-sm transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <FiDollarSign /> Generate Bill
                 </button>
@@ -891,7 +890,7 @@ export default function BillingSystem({
             
             {/* Modal Header */}
             <div className={`p-5 border-b flex justify-between items-center ${isDark ? 'border-slate-800 bg-slate-950/20' : 'border-slate-100 bg-slate-50'}`}>
-              <div className="flex items-center gap-2 text-fuchsia-500">
+              <div className="flex items-center gap-2 text-blue-500">
                 <FiDollarSign className="text-xl" />
                 <h3 className={`text-lg font-black font-display uppercase tracking-wider ${isDark ? 'text-white' : 'text-slate-900'}`}>
                   Professional Bill Designer
@@ -899,7 +898,7 @@ export default function BillingSystem({
               </div>
               <button 
                 onClick={() => setIsPreviewOpen(false)}
-                className={`p-1.5 rounded-xl transition-all cursor-pointer hover:text-pink-500 ${isDark ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-slate-100 text-slate-500'}`}
+                className={`p-1.5 rounded-xl transition-all cursor-pointer hover:text-red-500 ${isDark ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-slate-100 text-slate-500'}`}
               >
                 <FiX className="text-lg" />
               </button>
@@ -920,7 +919,7 @@ export default function BillingSystem({
                       onClick={() => setOrderType('Table')}
                       className={`p-3.5 rounded-2xl border flex items-center justify-center gap-2 transition-all cursor-pointer font-bold ${
                         orderType === 'Table'
-                          ? 'border-fuchsia-500 bg-fuchsia-500/10 text-fuchsia-500'
+                          ? 'border-blue-500 bg-blue-500/10 text-blue-500'
                           : isDark ? 'border-slate-800 bg-slate-950/40 text-slate-400 hover:border-slate-700' : 'border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-300'
                       }`}
                     >
@@ -931,7 +930,7 @@ export default function BillingSystem({
                       onClick={() => setOrderType('Parcel')}
                       className={`p-3.5 rounded-2xl border flex items-center justify-center gap-2 transition-all cursor-pointer font-bold ${
                         orderType === 'Parcel'
-                          ? 'border-fuchsia-500 bg-fuchsia-500/10 text-fuchsia-500'
+                          ? 'border-blue-500 bg-blue-500/10 text-blue-500'
                           : isDark ? 'border-slate-800 bg-slate-950/40 text-slate-400 hover:border-slate-700' : 'border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-300'
                       }`}
                     >
@@ -949,7 +948,7 @@ export default function BillingSystem({
                       <select
                         value={selectedTableNumber}
                         onChange={(e) => setSelectedTableNumber(e.target.value)}
-                        className={`flex-1 p-3 rounded-xl border text-sm focus:outline-none focus:border-fuchsia-500 transition-colors ${
+                        className={`flex-1 p-3 rounded-xl border text-sm focus:outline-none focus:border-blue-500 transition-colors ${
                           isDark 
                             ? 'bg-slate-950 border-slate-800 text-slate-200' 
                             : 'bg-slate-50 border-slate-200 text-slate-800'
@@ -969,7 +968,7 @@ export default function BillingSystem({
                         placeholder="Or custom No..."
                         value={selectedTableNumber}
                         onChange={(e) => setSelectedTableNumber(e.target.value)}
-                        className={`w-32 p-3 rounded-xl border text-sm focus:outline-none focus:border-fuchsia-500 transition-colors ${
+                        className={`w-32 p-3 rounded-xl border text-sm focus:outline-none focus:border-blue-500 transition-colors ${
                           isDark 
                             ? 'bg-slate-950 border-slate-800 text-slate-200' 
                             : 'bg-slate-50 border-slate-200 text-slate-800'
@@ -998,14 +997,14 @@ export default function BillingSystem({
                           <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border dark:border-slate-800 rounded-lg p-0.5">
                             <button
                               onClick={() => handleUpdateQuantity(item.id, -1)}
-                              className="w-5 h-5 rounded bg-fuchsia-500 text-slate-950 flex items-center justify-center cursor-pointer"
+                              className="w-5 h-5 rounded bg-blue-600 text-white flex items-center justify-center cursor-pointer"
                             >
                               <FiMinus className="text-[10px]" />
                             </button>
                             <span className="w-6 text-center font-mono font-bold">{item.quantity}</span>
                             <button
                               onClick={() => handleUpdateQuantity(item.id, 1)}
-                              className="w-5 h-5 rounded bg-fuchsia-500 text-slate-950 flex items-center justify-center cursor-pointer"
+                              className="w-5 h-5 rounded bg-blue-600 text-white flex items-center justify-center cursor-pointer"
                             >
                               <FiPlus className="text-[10px]" />
                             </button>
@@ -1013,7 +1012,7 @@ export default function BillingSystem({
                           
                           <button
                             onClick={() => handleRemoveFromCart(item.id)}
-                            className="text-pink-500 hover:text-pink-600 p-1 cursor-pointer"
+                            className="text-red-500 hover:text-red-600 p-1 cursor-pointer"
                           >
                             <FiTrash2 />
                           </button>
@@ -1041,30 +1040,30 @@ export default function BillingSystem({
                   </h4>
                   <div className="grid grid-cols-2 gap-4">
                     <label className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer ${
-                      gstEnabled ? 'border-fuchsia-500/30 bg-fuchsia-500/[0.02]' : 'border-slate-200 dark:border-slate-800'
+                      gstEnabled ? 'border-blue-500/30 bg-blue-500/[0.02]' : 'border-slate-200 dark:border-slate-800'
                     }`}>
                       <span className="text-xs font-bold flex items-center gap-1">
-                        <FiPercent className="text-fuchsia-500" /> Apply GST ({metrics.taxRate}%)
+                        <FiPercent className="text-blue-500" /> Apply GST ({metrics.taxRate}%)
                       </span>
                       <input 
                         type="checkbox" 
                         checked={gstEnabled} 
                         onChange={(e) => setGstEnabled(e.target.checked)} 
-                        className="rounded accent-fuchsia-500 scale-110"
+                        className="rounded accent-blue-500 scale-110"
                       />
                     </label>
 
                     <label className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer ${
-                      serviceChargeEnabled ? 'border-fuchsia-500/30 bg-fuchsia-500/[0.02]' : 'border-slate-200 dark:border-slate-800'
+                      serviceChargeEnabled ? 'border-blue-500/30 bg-blue-500/[0.02]' : 'border-slate-200 dark:border-slate-800'
                     }`}>
                       <span className="text-xs font-bold flex items-center gap-1">
-                        <FiPercent className="text-fuchsia-500" /> Service Charge ({serviceChargeRate}%)
+                        <FiPercent className="text-blue-500" /> Service Charge ({serviceChargeRate}%)
                       </span>
                       <input 
                         type="checkbox" 
                         checked={serviceChargeEnabled} 
                         onChange={(e) => setServiceChargeEnabled(e.target.checked)} 
-                        className="rounded accent-fuchsia-500 scale-110"
+                        className="rounded accent-blue-500 scale-110"
                       />
                     </label>
                   </div>
@@ -1079,7 +1078,7 @@ export default function BillingSystem({
                 <div className="bg-white text-slate-900 rounded-2xl p-5 shadow-lg border border-slate-200 max-w-sm mx-auto w-full font-mono text-left text-[11px] leading-relaxed relative">
                   
                   {/* Decorative Header jagged edge mock */}
-                  <div className="absolute top-0 inset-x-0 h-1 bg-fuchsia-500 rounded-t-2xl" />
+                  <div className="absolute top-0 inset-x-0 h-1 bg-blue-500 rounded-t-2xl" />
 
                   {/* Header Details */}
                   <div className="text-center pt-2 pb-3">
@@ -1103,7 +1102,7 @@ export default function BillingSystem({
                     <div>Type: <span className="text-slate-900 font-bold">{orderType}</span></div>
                     <div className="text-right">Time: {new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}</div>
                     {orderType === 'Table' && (
-                      <div className="col-span-2 font-black text-fuchsia-600">
+                      <div className="col-span-2 font-black text-blue-600">
                         Table: {selectedTableNumber || 'Not Chosen'}
                       </div>
                     )}
@@ -1140,7 +1139,7 @@ export default function BillingSystem({
                     </div>
 
                     {metrics.discount > 0 && (
-                      <div className="flex justify-between text-violet-600 font-bold">
+                      <div className="flex justify-between text-teal-600 font-bold">
                         <span>Coupon Discount</span>
                         <span>-₹{metrics.discount.toFixed(2)}</span>
                       </div>
@@ -1162,7 +1161,7 @@ export default function BillingSystem({
 
                     <div className="border-t border-dashed border-slate-300 pt-2 flex justify-between font-bold text-slate-900 text-xs">
                       <span>GRAND TOTAL</span>
-                      <span className="text-fuchsia-600">₹{metrics.grandTotal.toFixed(2)}</span>
+                      <span className="text-blue-600">₹{metrics.grandTotal.toFixed(2)}</span>
                     </div>
                   </div>
 
@@ -1222,8 +1221,8 @@ export default function BillingSystem({
                       }, 'a4')}
                       className={`py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer border ${
                         isDark 
-                          ? 'border-slate-800 bg-slate-900 hover:bg-slate-800 text-fuchsia-400' 
-                          : 'border-slate-200 bg-white hover:bg-slate-100 text-fuchsia-600'
+                          ? 'border-slate-800 bg-slate-900 hover:bg-slate-800 text-blue-400'
+                          : 'border-slate-200 bg-white hover:bg-slate-100 text-blue-600'
                       }`}
                     >
                       <FiPrinter /> Print A4 Tax Invoice
@@ -1287,7 +1286,7 @@ export default function BillingSystem({
                   <button
                     onClick={handleSaveBill}
                     disabled={isSaving || cart.length === 0 || (orderType === 'Table' && !selectedTableNumber)}
-                    className="w-full py-3 bg-violet-500 hover:bg-violet-600 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-black rounded-xl text-xs tracking-wide transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full py-3 bg-teal-600 hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-black rounded-xl text-xs tracking-wide transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
                   >
                     {isSaving ? 'Processing...' : (
                       <>
@@ -1465,7 +1464,7 @@ export function ReusableBillPreviewModal({
       if (onShowStatus) {
         onShowStatus("Preparing PDF...");
       }
-      const base64Font = await getRobotoFontBase64();
+      const [{ jsPDF }, base64Font] = await Promise.all([import('jspdf'), getRobotoFontBase64()]);
       const pdfFont = base64Font ? 'Roboto' : 'helvetica';
       const currencySymbol = base64Font ? '₹' : 'Rs.';
 
@@ -1552,7 +1551,7 @@ export function ReusableBillPreviewModal({
 
       if (discount && discount > 0) {
         doc.setFont(pdfFont, 'normal');
-        doc.setTextColor(16, 185, 129); // violet-600
+        doc.setTextColor(16, 185, 129); // teal-600
         doc.text("Coupon Discount:", summaryX, y);
         doc.setFont(pdfFont, 'bold');
         doc.text(`-${currencySymbol}${discount.toFixed(2)}`, 185, y, { align: "right" });
@@ -1719,7 +1718,7 @@ export function ReusableBillPreviewModal({
         
         {/* Header */}
         <div className={`p-5 border-b flex justify-between items-center ${isDark ? 'border-slate-800 bg-slate-950/20' : 'border-slate-100 bg-slate-50'}`}>
-          <div className="flex items-center gap-2 text-fuchsia-500">
+          <div className="flex items-center gap-2 text-blue-500">
             <FiDollarSign className="text-xl animate-pulse" />
             <h3 className={`text-lg font-black font-display uppercase tracking-wider ${isDark ? 'text-white' : 'text-slate-900'}`}>
               Table Bill Creator
@@ -1727,7 +1726,7 @@ export function ReusableBillPreviewModal({
           </div>
           <button 
             onClick={onClose}
-            className={`p-1.5 rounded-xl transition-all cursor-pointer hover:text-pink-500 ${isDark ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-slate-100 text-slate-500'}`}
+            className={`p-1.5 rounded-xl transition-all cursor-pointer hover:text-red-500 ${isDark ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-slate-100 text-slate-500'}`}
           >
             <FiX className="text-lg" />
           </button>
@@ -1748,7 +1747,7 @@ export function ReusableBillPreviewModal({
                   onClick={() => setOrderType('Table')}
                   className={`p-3 rounded-xl border flex items-center justify-center gap-2 transition-all cursor-pointer font-bold ${
                     orderType === 'Table'
-                      ? 'border-fuchsia-500 bg-fuchsia-500/10 text-fuchsia-500'
+                      ? 'border-blue-500 bg-blue-500/10 text-blue-500'
                       : isDark ? 'border-slate-800 bg-slate-950/40 text-slate-400' : 'border-slate-200 bg-slate-50 text-slate-500'
                   }`}
                 >
@@ -1759,7 +1758,7 @@ export function ReusableBillPreviewModal({
                   onClick={() => setOrderType('Parcel')}
                   className={`p-3 rounded-xl border flex items-center justify-center gap-2 transition-all cursor-pointer font-bold ${
                     orderType === 'Parcel'
-                      ? 'border-fuchsia-500 bg-fuchsia-500/10 text-fuchsia-500'
+                      ? 'border-blue-500 bg-blue-500/10 text-blue-500'
                       : isDark ? 'border-slate-800 bg-slate-950/40 text-slate-400' : 'border-slate-200 bg-slate-50 text-slate-500'
                   }`}
                 >
@@ -1807,14 +1806,14 @@ export function ReusableBillPreviewModal({
                       <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border dark:border-slate-800 rounded-lg p-0.5">
                         <button
                           onClick={() => handleUpdateQuantity(item.id, -1)}
-                          className="w-5 h-5 rounded bg-fuchsia-500 text-slate-950 flex items-center justify-center cursor-pointer"
+                          className="w-5 h-5 rounded bg-blue-600 text-white flex items-center justify-center cursor-pointer"
                         >
                           <FiMinus className="text-[10px]" />
                         </button>
                         <span className="w-6 text-center font-mono font-bold">{item.quantity}</span>
                         <button
                           onClick={() => handleUpdateQuantity(item.id, 1)}
-                          className="w-5 h-5 rounded bg-fuchsia-500 text-slate-950 flex items-center justify-center cursor-pointer"
+                          className="w-5 h-5 rounded bg-blue-600 text-white flex items-center justify-center cursor-pointer"
                         >
                           <FiPlus className="text-[10px]" />
                         </button>
@@ -1822,7 +1821,7 @@ export function ReusableBillPreviewModal({
                       
                       <button
                         onClick={() => handleRemoveItem(item.id)}
-                        className="text-pink-500 hover:text-pink-600 p-1 cursor-pointer"
+                        className="text-red-500 hover:text-red-600 p-1 cursor-pointer"
                       >
                         <FiTrash2 />
                       </button>
@@ -1838,30 +1837,30 @@ export function ReusableBillPreviewModal({
               </h4>
               <div className="grid grid-cols-2 gap-4">
                 <label className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer ${
-                  gstEnabled ? 'border-fuchsia-500/30 bg-fuchsia-500/[0.02]' : 'border-slate-200 dark:border-slate-800'
+                  gstEnabled ? 'border-blue-500/30 bg-blue-500/[0.02]' : 'border-slate-200 dark:border-slate-800'
                 }`}>
                   <span className="text-xs font-bold flex items-center gap-1">
-                    <FiPercent className="text-fuchsia-500" /> Apply GST ({taxRate}%)
+                    <FiPercent className="text-blue-500" /> Apply GST ({taxRate}%)
                   </span>
                   <input 
                     type="checkbox" 
                     checked={gstEnabled} 
                     onChange={(e) => setGstEnabled(e.target.checked)} 
-                    className="rounded accent-fuchsia-500 scale-110"
+                    className="rounded accent-blue-500 scale-110"
                   />
                 </label>
 
                 <label className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer ${
-                  serviceChargeEnabled ? 'border-fuchsia-500/30 bg-fuchsia-500/[0.02]' : 'border-slate-200 dark:border-slate-800'
+                  serviceChargeEnabled ? 'border-blue-500/30 bg-blue-500/[0.02]' : 'border-slate-200 dark:border-slate-800'
                 }`}>
                   <span className="text-xs font-bold flex items-center gap-1">
-                    <FiPercent className="text-fuchsia-500" /> Service Charge ({serviceChargeRate}%)
+                    <FiPercent className="text-blue-500" /> Service Charge ({serviceChargeRate}%)
                   </span>
                   <input 
                     type="checkbox" 
                     checked={serviceChargeEnabled} 
                     onChange={(e) => setServiceChargeEnabled(e.target.checked)} 
-                    className="rounded accent-fuchsia-500 scale-110"
+                    className="rounded accent-blue-500 scale-110"
                   />
                 </label>
               </div>
@@ -1873,7 +1872,7 @@ export function ReusableBillPreviewModal({
           <div className={`md:col-span-5 p-6 flex flex-col justify-between ${isDark ? 'bg-slate-950' : 'bg-slate-50'}`}>
             
             <div className="bg-white text-slate-900 rounded-2xl p-5 shadow-lg border border-slate-200 max-w-sm mx-auto w-full font-mono text-left text-[11px] leading-relaxed relative">
-              <div className="absolute top-0 inset-x-0 h-1 bg-fuchsia-500 rounded-t-2xl" />
+              <div className="absolute top-0 inset-x-0 h-1 bg-blue-500 rounded-t-2xl" />
               
               <div className="text-center pt-2 pb-3">
                 {currentRest?.logoUrl && <img src={currentRest.logoUrl} alt="Logo" className="max-h-12 mx-auto mb-2.5 rounded object-contain" />}
@@ -1893,7 +1892,7 @@ export function ReusableBillPreviewModal({
                 <div>Type: <span className="text-slate-900 font-bold">{orderType}</span></div>
                 <div className="text-right">Time: {new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}</div>
                 {orderType === 'Table' && (
-                  <div className="col-span-2 font-black text-fuchsia-600">
+                  <div className="col-span-2 font-black text-blue-600">
                     Table: {selectedTableNumber || 'N/A'}
                   </div>
                 )}
@@ -1928,7 +1927,7 @@ export function ReusableBillPreviewModal({
                 </div>
 
                 {discount > 0 && (
-                  <div className="flex justify-between text-violet-600 font-bold">
+                  <div className="flex justify-between text-teal-600 font-bold">
                     <span>Coupon Discount</span>
                     <span>-₹{discount.toFixed(2)}</span>
                   </div>
@@ -1950,7 +1949,7 @@ export function ReusableBillPreviewModal({
 
                 <div className="border-t border-dashed border-slate-300 pt-2 flex justify-between font-bold text-slate-900 text-xs">
                   <span>GRAND TOTAL</span>
-                  <span className="text-fuchsia-600 font-black">₹{grandTotal.toFixed(2)}</span>
+                  <span className="text-blue-600 font-black">₹{grandTotal.toFixed(2)}</span>
                 </div>
               </div>
 
@@ -1973,7 +1972,7 @@ export function ReusableBillPreviewModal({
                 <button
                   onClick={() => handlePrint('a4')}
                   className={`py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer border ${
-                    isDark ? 'border-slate-800 bg-slate-900 text-fuchsia-400 hover:bg-slate-800' : 'border-slate-200 bg-white text-fuchsia-600 hover:bg-slate-100'
+                    isDark ? 'border-slate-800 bg-slate-900 text-blue-400 hover:bg-slate-800' : 'border-slate-200 bg-white text-blue-600 hover:bg-slate-100'
                   }`}
                 >
                   <FiPrinter /> Print A4 Tax Invoice
@@ -2017,7 +2016,7 @@ export function ReusableBillPreviewModal({
               <button
                 onClick={handleSave}
                 disabled={isSaving || items.length === 0 || (orderType === 'Table' && !selectedTableNumber)}
-                className="w-full py-3 bg-violet-500 hover:bg-violet-600 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-black rounded-xl text-xs tracking-wide transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-3 bg-teal-600 hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-black rounded-xl text-xs tracking-wide transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
               >
                 {isSaving ? 'Processing...' : (
                   <>
