@@ -376,7 +376,7 @@ export default function MinesGame() {
                   key={idx}
                   type="button"
                   onClick={() => { if (turbo && !playing) togglePattern(idx); else revealTile(idx); }}
-                  disabled={!playing && !selected}
+                  disabled={playing ? opened : turbo ? false : true}
                   className={`aspect-square rounded-lg flex items-center justify-center text-lg md:text-2xl transition-colors duration-75 cursor-pointer select-none ${
                     selected
                       ? 'bg-fuchsia-500/25 border-2 border-fuchsia-400'
