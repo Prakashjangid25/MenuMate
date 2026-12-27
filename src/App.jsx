@@ -10,6 +10,7 @@ const RestaurantAdmin = lazy(() => import('./components/RestaurantAdmin.jsx'));
 const KitchenPanel = lazy(() => import('./components/KitchenPanel.jsx'));
 const CustomerMenu = lazy(() => import('./components/CustomerMenu.jsx'));
 const SupportCenter = lazy(() => import('./components/SupportCenter.jsx'));
+const MinesGame = lazy(() => import('./games/mines/MinesGame.jsx'));
 
 const PageFallback = () => (
   <div className="min-h-screen bg-slate-50 flex items-center justify-center">
@@ -29,6 +30,7 @@ export default function App() {
           <Route path="/kitchen" element={<KitchenPanel />} />
           <Route path="/customer" element={<CustomerMenu />} />
           <Route path="/support" element={<SupportCenter />} />
+          <Route path="/mines" element={<MinesGame />} />
           <Route path="*" element={<LandingPage />} />
         </Routes>
       </Suspense>
