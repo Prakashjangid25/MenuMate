@@ -40,7 +40,7 @@ h1{font-size:1.7rem;background:linear-gradient(#fff3b0,#ffb020);-webkit-backgrou
 #win p{font-size:1.4rem;margin:0 0 20px}#win i{position:absolute;top:-30px;font-style:normal;animation:fall 1.6s linear infinite;pointer-events:none}
 @keyframes fall{to{transform:translateY(340px) rotate(360deg)}}
 </style></head><body><main>
-<header><h1>Candy Mines</h1><b id="bal"></b><button id="gear" aria-label="Settings">⚙️</button></header>
+<header><h1>Candy Mines</h1><b id="bal"></b><button id="star" aria-label="Startup defaults" style="width:auto;border-radius:50%">⭐</button><button id="gear" aria-label="Settings">⚙️</button></header>
 <div id="x" aria-live="polite">1.00x</div>
 <div id="grid"></div>
 <button id="main"></button>
@@ -56,7 +56,12 @@ h1{font-size:1.7rem;background:linear-gradient(#fff3b0,#ffb020);-webkit-backgrou
 <div class="row"><button id="auto">Start auto</button><button id="close">Done</button></div>
 <small>Virtual coins only. RTP 95%. Max win 4,950,000x.</small>
 </dialog>
-<dialog id="win"><h2>YOU WIN!</h2><p id="wa"></p><p id="wi" style="font-size:1rem;line-height:1.7;white-space:pre-line"></p><div class="row"><button id="go"></button><button id="halt"></button></div></dialog>
+<dialog id="win"><h2>YOU WIN!</h2><b>Congratulations!</b><p id="wa"></p><p id="wi" style="font-size:1rem;line-height:1.7;white-space:pre-line"></p><div class="row"><button id="go"></button><button id="halt"></button></div></dialog>
+<dialog id="def"><h3 style="margin-top:0">Defaults after refresh</h3>
+<div class="row"><label>Grid<select id="dsize"><option value="3">3x3</option><option value="5">5x5</option><option value="7">7x7</option><option value="9">9x9</option></select></label><label>Mines<input id="dmines" type="number" min="1" max="80"></label></div>
+<div class="row"><label>Balance<input id="dbal" type="number" min="1"></label><label>Bet<input id="dbet" type="number" min="1"></label></div>
+<div class="row"><label>Auto rounds<input id="drounds" type="number" min="1" max="10000"></label><label>Turbo<select id="dturbo"><option value="700">Off</option><option value="20">On</option></select></label></div>
+<p id="dmsg"></p><div class="row"><button id="dsave">Save</button><button id="ddel">Remove</button><button id="dx">Close</button></div></dialog>
 <script>
 const $=id=>document.getElementById(id);
 let bal=100000,live=false,n=5,mines=new Set(),open=new Set(),sel=new Set(),tiles=[],bet=0,mult=1,left=0,timer,net=0,total=0;
@@ -82,7 +87,7 @@ function lose(){$('x').textContent='0.00x';end('Boom! You lost '+f(bet)+' coins.
 function pick(i){
 if(!live||open.has(i))return;
 if(!reveal(i))return lose();
-say('');open.size===cells()-mines.size?cash():ui()}
+say('');open.size===cells()-mines.size?won():ui()}
 function start(){
 bet=num('bet');const m=num('mines');
 if(!(bet>=1&&bet<=bal)){say('Set a bet between 1 and your balance.');return false}
@@ -115,6 +120,9 @@ const tp=num('tp'),sl=num('sl');
 const why=tp>0&&net>=tp?'Profit limit reached.':sl>0&&-net>=sl?'Loss limit reached.':left?'':'Auto finished.';
 if(why)stop(why);else ui();
 if(ok)celebrate(x,w,no);else if(!why)timer=setTimeout(round,num('turbo'))}
+function won(){const x=calc().toFixed(2),w=Math.floor(bet*calc());cash();
+$('wa').textContent=x+'x = '+f(w)+' coins';$('wi').textContent='Balance now: '+f(bal);
+$('go').hidden=true;$('halt').textContent='OK';$('win').showModal()}
 function celebrate(x,w,no){
 $('wi').textContent='Won on round '+no+' of '+total+'\nBalance before auto play: '+f(bal-net)+'\nBalance now: '+f(bal)+'\nNet: '+(net>0?'+':'')+f(net);
 $('wa').textContent=x+'x = '+f(w)+' coins';
@@ -126,8 +134,8 @@ $('halt').onclick=()=>{$('win').close();if(left)stop('Auto stopped.')};
 $('win').oncancel=e=>e.preventDefault();
 $('main').onclick=()=>{
 if(left>0)return stop('Auto stopped.');
-if(live)return open.size&&cash();
-if(start()&&sel.size&&playSelected())open.size===cells()-mines.size?cash():ui()};
+if(live)return open.size&&won();
+if(start()&&sel.size&&playSelected())open.size===cells()-mines.size?won():ui()};
 $('auto').onclick=()=>{const r=num('rounds');if(!(r>=1&&r<=10000))return;left=r;total=r;net=0;$('dlg').close();round()};
 $('rand').onclick=()=>{const l=tiles.map((_,i)=>i).filter(i=>!open.has(i)&&(live||!sel.has(i)));$('dlg').close();if(l.length&&!left)tap(l[rand(l.length)])};
 $('clr').onclick=()=>{sel.clear();open.clear();clear()};
@@ -139,4 +147,14 @@ $('coins').onchange=()=>{const v=num('coins');if(v>=1&&v<=1e12){bal=v;ui()}};
 $('bet').oninput=ui;
 $('size').onchange=build;$('mines').onchange=()=>{open.clear();clear();ui()};
 build();
+const F=['size','mines','bal','bet','rounds','turbo'];
+const load=()=>{try{return JSON.parse(localStorage.getItem('kkd'))}catch(e){return null}};
+const d=load();
+if(d){$('size').value=d.size;build();for(const k of ['mines','bet','rounds','turbo'])$(k).value=d[k];bal=d.bal;clear();ui()}
+$('star').onclick=()=>{if(live||left)return say('Finish this round first.');const v=load()||{size:n,mines:num('mines'),bal,bet:num('bet'),rounds:num('rounds'),turbo:$('turbo').value};for(const k of F)$('d'+k).value=v[k];$('dmsg').textContent='';$('def').showModal()};
+$('dsave').onclick=()=>{const v={};for(const k of F)v[k]=num('d'+k);
+if(!(v.mines>=1&&v.mines<v.size*v.size&&v.bal>=1&&v.bal<=1e12&&v.bet>=1&&v.bet<=v.bal&&v.rounds>=1&&v.rounds<=10000)){$('dmsg').textContent='Check mines, balance, bet and rounds.';return}
+try{localStorage.setItem('kkd',JSON.stringify(v));$('dmsg').textContent='Saved. Applies after refresh.'}catch(e){$('dmsg').textContent='Could not save in this browser.'}};
+$('ddel').onclick=()=>{try{localStorage.removeItem('kkd')}catch(e){}$('dmsg').textContent='Defaults removed.'};
+$('dx').onclick=()=>$('def').close();
 </script></body></html>
