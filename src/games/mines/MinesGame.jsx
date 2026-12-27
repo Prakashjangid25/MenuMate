@@ -46,6 +46,8 @@ export default function MinesGame() {
   const [autoCo, setAutoCo] = useState(0);
   const [autoRounds, setAutoRounds] = useState(0); // 0 = off
   const [roundsLeft, setRoundsLeft] = useState(0);
+  const [turbo, setTurbo] = useState(false);
+  const [pattern, setPattern] = useState([]);
 
   const [status, setStatus] = useState('idle'); // idle | playing | won | lost
   const [grid, setGrid] = useState([]);
@@ -70,6 +72,9 @@ export default function MinesGame() {
   useEffect(() => {
     setMines(m => Math.min(m, maxMines(gridSize)));
   }, [gridSize]);
+
+  // Clear pattern whenever grid/mines/turbo changes
+  useEffect(() => { setPattern([]); }, [gridSize, mines, turbo]);
 
   const pushHistory = (entry) => {
     setHistory(h => [{ id: Date.now(), ...entry }, ...h].slice(0, 15));
@@ -99,12 +104,42 @@ export default function MinesGame() {
       setRoundsLeft(0);
       return;
     }
+    if (turbo) {
+      if (pattern.length === 0) {
+        if (!fromAuto) alert('Turbo mode: pehle tiles select karo (pattern).');
+        return;
+      }
+      const safeCheck = pattern.filter(i => i >= cellCount(gridSize));
+      if (safeCheck.length > 0) return;
+    }
     setBalance(bal => Number((bal - b).toFixed(2)));
     setGrid(makeGrid(gridSize, mines));
     setRevealed([]);
     setMultiplier(1);
     setLastRound(null);
+    if (turbo) {
+      // Turbo: reveal all selected tiles instantly, resolve immediately
+      const hits = pattern.filter(idx => grid[idx]);
+      if (hits.length > 0) {
+        const all = grid.map((_, i) => i);
+        setRevealed(all);
+        finishRound('lost', 0);
+      } else {
+        setRevealed(pattern);
+        const m = ladder[pattern.length];
+        setMultiplier(m);
+        const payout = Number((b * m).toFixed(2));
+        setBalance(bal => Number((bal + payout).toFixed(2)));
+        finishRound('won', payout);
+      }
+      return;
+    }
     setStatus('playing');
+  };
+
+  const togglePattern = (idx) => {
+    if (playing) return;
+    setPattern(p => p.includes(idx) ? p.filter(i => i !== idx) : [...p, idx]);
   };
 
   const cashOut = (fromAuto = false) => {
@@ -200,6 +235,21 @@ export default function MinesGame() {
 
         {/* Settings */}
         <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 space-y-3">
+          {/* Turbo mode toggle */}
+          <div className="flex items-center justify-between bg-slate-950/60 border border-slate-800 rounded-xl px-3 py-2.5">
+            <div>
+              <p className="text-xs font-black text-slate-200">Turbo Mode 🚀</p>
+              <p className="text-[10px] text-slate-500">Pehle tiles select karo, phir ek saath reveal</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTurbo(t => !t)}
+              className={`relative w-14 h-7 rounded-full transition-colors cursor-pointer ${turbo ? 'bg-fuchsia-500' : 'bg-slate-700'}`}
+            >
+              <span className={`absolute top-0.5 w-6 h-6 rounded-full bg-white shadow transition-all ${turbo ? 'left-[30px]' : 'left-0.5'}`} />
+            </button>
+          </div>
+
           <div>
             <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold mb-1.5">Grid Size</p>
             <div className="grid grid-cols-4 gap-1.5">
@@ -320,21 +370,24 @@ export default function MinesGame() {
               const opened = revealed.includes(idx);
               const showMine = opened && isMine;
               const showCandy = opened && !isMine;
+              const selected = turbo && !playing && pattern.includes(idx);
               return (
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => revealTile(idx)}
-                  disabled={!playing || opened}
+                  onClick={() => { if (turbo && !playing) togglePattern(idx); else revealTile(idx); }}
+                  disabled={!playing && !selected}
                   className={`aspect-square rounded-lg flex items-center justify-center text-lg md:text-2xl transition-colors duration-75 cursor-pointer select-none ${
-                    showMine
-                      ? 'bg-rose-600/80 border border-rose-500'
-                      : showCandy
-                        ? 'bg-emerald-500/15 border border-emerald-500/40'
-                        : 'bg-slate-800 hover:bg-slate-700 border border-slate-700 active:scale-95'
-                  } ${!playing || opened ? 'cursor-default' : ''}`}
+                    selected
+                      ? 'bg-fuchsia-500/25 border-2 border-fuchsia-400'
+                      : showMine
+                        ? 'bg-rose-600/80 border border-rose-500'
+                        : showCandy
+                          ? 'bg-emerald-500/15 border border-emerald-500/40'
+                          : 'bg-slate-800 hover:bg-slate-700 border border-slate-700 active:scale-95'
+                  } ${!playing && !selected ? 'cursor-default' : ''}`}
                 >
-                  {showMine ? '💣' : showCandy ? '🍬' : ''}
+                  {showMine ? '💣' : showCandy ? '🍬' : selected ? '✦' : ''}
                 </button>
               );
             })}
@@ -344,8 +397,17 @@ export default function MinesGame() {
         {/* Actions */}
         <div className="space-y-2">
           {!playing ? (
-            <button type="button" onClick={() => startRound()} className={`${btnBase} bg-fuchsia-600 hover:bg-fuchsia-500 shadow-lg shadow-fuchsia-500/20`}>
-              {status === 'won' || status === 'lost' ? 'New Round' : 'Place Bet'}
+            <button
+              type="button"
+              onClick={() => startRound()}
+              disabled={turbo && pattern.length === 0}
+              className={`${btnBase} bg-fuchsia-600 hover:bg-fuchsia-500 shadow-lg shadow-fuchsia-500/20`}
+            >
+              {turbo
+                ? pattern.length > 0
+                  ? `Place Bet & Reveal (${pattern.length} tiles)`
+                  : 'Pehle tiles select karo (✦)'
+                : status === 'won' || status === 'lost' ? 'New Round' : 'Place Bet'}
             </button>
           ) : (
             <button type="button" onClick={() => cashOut()} className={`${btnBase} bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-500/20`}>
